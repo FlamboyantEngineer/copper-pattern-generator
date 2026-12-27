@@ -37,8 +37,8 @@ let file = kicad_tools::write::footprint(&coils.board, &Default::default())?;
 ## Limits
 
 - Inductances are estimates. Simulate or measure a coil or a transformer before you rely on one.
-- KiCad's design rule check passes on samples of every kind, with a warning about pads on inner layers. Altium files are read back by
-  `altium-tools` and were not opened in Altium Designer.
+- KiCad's design rule check passes on samples of every kind, with a warning about pads on inner layers. Altium files are
+  read back by `altium-tools` and were not opened in Altium Designer.
 
 ## License
 

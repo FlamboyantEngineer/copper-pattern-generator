@@ -100,6 +100,9 @@ impl Sensor {
             winding: layout.nets.get(end.net).cloned().unwrap_or_default(),
         });
         made.terminals = ends.collect();
+        // The coil that is driven comes first, as in a transformer, with its middle between its ends.
+        made.terminals
+            .sort_by_key(|t| (t.winding != excitation::NET, t.pad == excitation::LAST));
         made.figures = figures::figures(self, &layout);
         made.diagnostics = self.check();
         made.diagnostics.extend(self.notes());

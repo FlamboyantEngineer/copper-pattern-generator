@@ -26,7 +26,7 @@ fn every_coil_has_its_pads_and_is_a_net_tie() {
             .with("excitation_center_tap", true),
     );
     let pads: Vec<_> = made.terminals.iter().map(|t| t.pad.as_str()).collect();
-    assert_eq!(pads, ["RX1+", "RX1-", "RX2+", "RX2-", "TX+", "TX-", "TXCT"]);
+    assert_eq!(pads, ["TX+", "TXCT", "TX-", "RX1+", "RX1-", "RX2+", "RX2-"]);
     let board = &made.board;
     assert_eq!(board.components[0].net_ties.len(), 3);
     assert_eq!(board.components[0].net_ties[2], ["TX+", "TX-", "TXCT"]);
@@ -48,8 +48,8 @@ fn three_phases_have_three_coils() {
     let values = Values::default().with("phases", "3").with("period", 60.0);
     let made = coils(&values);
     assert_eq!(made.terminals.len(), 8);
-    assert_eq!(made.terminals[4].pad, "RX3+");
-    assert_eq!(made.terminals[4].winding, "RX_P3");
+    assert_eq!(made.terminals[6].pad, "RX3+");
+    assert_eq!(made.terminals[6].winding, "RX_P3");
 }
 
 /// CP-LAY-3.4: the files hold the copper, and only Altium has no word for pads that are all joined.

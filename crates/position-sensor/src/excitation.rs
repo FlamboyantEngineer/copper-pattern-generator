@@ -12,6 +12,8 @@ use crate::Sensor;
 use crate::sensor::error;
 
 pub(crate) const NET: &str = "TX";
+/// The pad at its end.
+pub(crate) const LAST: &str = "TX-";
 
 /// A place on the coil that can be connected.
 #[derive(Debug, Clone)]
