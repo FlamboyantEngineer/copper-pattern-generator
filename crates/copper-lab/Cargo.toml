@@ -21,7 +21,7 @@ path = "src/main.rs"
 
 [dependencies]
 ecad-draw = { workspace = true }
-ecad-egui = { workspace = true, features = ["generate", "legend", "liberation-fonts"] }
+ecad-egui = { workspace = true, features = ["generate", "legend", "liberation-fonts", "step"] }
 ecad-generate = { workspace = true }
 ecad-model = { workspace = true }
 kicad-tools = { workspace = true }

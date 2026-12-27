@@ -355,7 +355,9 @@ fn both_formats_take_the_windings() {
     for of in [Transformer::default(), with_vias(), filled] {
         let made = of.windings().unwrap();
         let kicad = footprint(&made.board, &FootprintOptions::default()).unwrap();
-        assert!(kicad.diagnostics.is_empty(), "{:?}", kicad.diagnostics);
+        let told = kicad.diagnostics.iter().map(|d| d.code.as_str());
+        // KiCad reads the height off the model.
+        assert_eq!(told.collect::<Vec<_>>(), ["kicad.lib.height-not-written"]);
         let altium = pcblib(
             std::slice::from_ref(&made.board),
             &LibraryOptions::default(),

@@ -15,6 +15,7 @@ categories = ["science"]
 copper-layout = { workspace = true }
 ecad-generate = { workspace = true }
 ecad-model = { workspace = true }
+footprint-tools = { workspace = true }
 
 [dev-dependencies]
 serde_json = { workspace = true }

@@ -25,5 +25,6 @@ Tests: [`crates/copper-lab/src/tests.rs`](../crates/copper-lab/src/tests.rs).
 - **3.2** On the web `Copy for KiCad` puts the footprint on the clipboard, to be pasted in KiCad's footprint editor or on
   a board. On the desktop `Save for KiCad` writes a `.kicad_mod` file into the current folder and leaves files that are
   there as they are.
-- **3.3** The 3D view shows bare copper on a board of 1.6 mm. The solder mask is in its list of layers. A part without a
+- **3.3** The 3D view shows bare copper and the model of the part. The solder mask and the models are in its list of layers.
+  The board has the thickness that the generator gives, or 1.6 mm. A part without a
   board edge of its own is on a board that ends 1 mm beside it.

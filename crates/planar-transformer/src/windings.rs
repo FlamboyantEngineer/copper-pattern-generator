@@ -3,12 +3,13 @@
 use copper_layout::{Area, End, Layout, Path, Reach, Trace, Vec2, Wire, smallest_gap};
 use ecad_generate::{Generated, Terminal};
 use ecad_model::Diagnostic;
-use ecad_model::geometry::{Contour, Point, Polygon};
+use ecad_model::geometry::{Contour, Point, Polygon, mm};
 use ecad_model::layer::Layer;
 
 use crate::board::Edge;
 use crate::connection::Connection;
 use crate::core::{Opening, Pillars, chords};
+use crate::ferrite::Body;
 use crate::figures::{Measured, figures};
 use crate::pour::{Fill, Limits, fill};
 use crate::stack::{Sheet, sheets};
@@ -46,6 +47,9 @@ impl Transformer {
             return Err(problems);
         }
         let plan = Plan::new(self)?;
+        let body = self.ferrite.as_ref();
+        let body = body.map(|of| Body::new(of, self, &plan.pillars));
+        let body = body.transpose()?;
         let checked = plan.layout(false);
         let mut problems = plan.close_copper(&checked);
         problems.extend(plan.close_pillars(&checked));
@@ -63,6 +67,10 @@ impl Transformer {
         }
         let layout = plan.layout(self.fill);
         let mut made = Generated::new(layout.footprint(&self.name(), &self.description()));
+        made.board.thickness = mm(self.board_thickness);
+        if let Some(body) = &body {
+            body.add_to(&mut made.board);
+        }
         let ends = layout.ends.iter().map(|end| Terminal {
             pad: end.pad.clone(),
             name: end.name.clone(),
@@ -70,6 +78,7 @@ impl Transformer {
         });
         made.terminals = ends.collect();
         made.figures = figures(self, &plan.sheets, &measured);
+        made.figures.extend(body.iter().flat_map(Body::figures));
         made.diagnostics = plan.notes;
         made.diagnostics.append(&mut notes);
         Ok(made)

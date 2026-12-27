@@ -2,7 +2,7 @@
 //!
 //! A [`Transformer`] has a [`Core`] whose pillars go through the board, a [`Stack`] of layers and [`Winding`]s.
 //! [`Transformer::windings`] makes them one footprint, in which every spiral and every layer of a serpentine is a coil
-//! with a net and two pads, and gives the turns, resistances and inductances. [`TransformerGenerator`] offers it to
+//! with a net and two pads, and gives the turns, resistances and inductances. The [`Ferrite`] of the core is its 3D model. [`TransformerGenerator`] offers it to
 //! programs that know only [`ecad_generate::Generator`].
 //!
 //! # Examples
@@ -32,6 +32,7 @@ mod board;
 mod check;
 mod connection;
 mod core;
+mod ferrite;
 mod figures;
 mod generator;
 mod pour;
@@ -45,6 +46,6 @@ mod windings;
 
 pub use generator::TransformerGenerator;
 pub use transformer::{
-    Core, Layer, Magnetics, Order, Outline, Pattern, Pillar, Role, Rules, Side, Stack, Transformer,
-    Winding,
+    Core, Ferrite, Layer, Magnetics, Order, Outline, Parts, Pattern, Pillar, Role, Rules, Side,
+    Stack, Transformer, Winding,
 };

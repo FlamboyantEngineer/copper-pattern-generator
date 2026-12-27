@@ -7,7 +7,7 @@ made.
 
 | Crate | What it makes |
 | --- | --- |
-| [`planar-transformer`](specs/PLANAR-TRANSFORMER.md) | Spirals and serpentines around the pillars of E, U and matrix cores, on 2 to 32 layers |
+| [`planar-transformer`](specs/PLANAR-TRANSFORMER.md) | Spirals and serpentines around the pillars of E, U and matrix cores, on 2 to 32 layers, with the ferrite as a 3D model |
 | [`position-sensor`](specs/POSITION-SENSOR.md) | Receiver and excitation coils of rotary position sensors, as a full turn or an arc, and the metal target |
 | [`copper-layout`](specs/LAYOUT.md) | What the generators share: conductors, gaps between them, the footprint |
 | [`copper-lab`](specs/LAB.md) | A window to try them in, native and on the web |
@@ -21,7 +21,8 @@ for the single generator.
 Use Rust 1.95 or later. Clone the repository and the ones it builds on side by side.
 
 ```sh
-for repo in copper-pattern-generator pcb-viewer-rust rusty-components kicad-tools-rust altium-tools-rust; do
+for repo in copper-pattern-generator pcb-viewer-rust rusty-components kicad-tools-rust altium-tools-rust \
+  footprint-tools-rust schematic-tools-rust; do
   git clone https://github.com/FlamboyantEngineer/$repo
 done
 ```

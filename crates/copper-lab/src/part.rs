@@ -8,7 +8,8 @@ use ecad_egui::{MemoryModels, Scene3dData};
 use ecad_generate::Generated;
 use ecad_model::Owner;
 use ecad_model::board::{Board, NetId};
-use ecad_model::geometry::{Contour, Point, mm};
+use ecad_model::geometry::{Contour, Point};
+use ecad_model::layer::DEFAULT_BOARD_THICKNESS;
 use kicad_tools::write::FootprintOptions;
 use pcb_scene3d::SceneOptions;
 
@@ -35,12 +36,12 @@ pub(crate) struct Winding {
 impl Part {
     pub(crate) fn new(made: Generated) -> Self {
         let mounted = mounted(made.board.clone());
-        // There is no model, so none is drawn as a box.
-        let bare = SceneOptions {
-            components: false,
+        // A part without a model is not drawn as a box.
+        let options = SceneOptions {
+            placeholders: false,
             ..SceneOptions::default()
         };
-        let scene = pcb_scene3d::build_scene(&mounted, &bare);
+        let scene = pcb_scene3d::build_scene(&mounted, &options);
         let scene = Scene3dData::from_scene(&scene, &mounted, &mut MemoryModels::default());
         let kicad = kicad_tools::write::footprint(&made.board, &FootprintOptions::default());
         Self {
@@ -102,7 +103,7 @@ fn windings(made: &Generated) -> Vec<Winding> {
     all
 }
 
-/// The footprint on a board of 1.6 mm. Without an edge of its own the board ends 1 mm beside it.
+/// The footprint on a board, of 1.6 mm where the generator names no thickness. Without an edge of its own the board ends 1 mm beside it.
 fn mounted(mut board: Board) -> Board {
     let area = board.bbox();
     if board.outlines.is_empty() && !area.is_empty() {
@@ -110,6 +111,8 @@ fn mounted(mut board: Board) -> Board {
         let edge = Contour::rect(area.min - margin, area.max + margin);
         board.outlines.push(edge);
     }
-    board.thickness = mm(1.6);
+    if board.thickness <= 0 {
+        board.thickness = DEFAULT_BOARD_THICKNESS;
+    }
     board
 }

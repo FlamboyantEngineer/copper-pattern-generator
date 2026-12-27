@@ -20,6 +20,7 @@ pcb-scene3d = { path = "../pcb-viewer-rust/crates/pcb-scene3d", version = "0.1.0
 rusty-theme = { path = "../rusty-components/crates/theme", version = "0.1.0", default-features = false, features = ["geist", "fallback-fonts"] }
 rusty-components = { path = "../rusty-components/crates/components", version = "0.1.0", default-features = false }
 eframe = { version = "0.38", default-features = false, features = ["glow", "default_fonts"] }
+footprint-tools = { path = "../footprint-tools-rust/crates/footprint-tools", version = "0.1.0", default-features = false }
 kicad-tools = { path = "../kicad-tools-rust", version = "0.1.0" }
 altium-tools = { path = "../altium-tools-rust", version = "0.1.0" }
 copper-layout = { path = "crates/copper-layout", version = "0.1.0" }
