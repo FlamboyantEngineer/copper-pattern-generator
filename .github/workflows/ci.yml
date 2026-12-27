@@ -45,6 +45,8 @@ jobs:
           toolchain: 1.100.1
           components: clippy, rustfmt
           targets: wasm32-unknown-unknown
+      - name: Install what the native lab links
+        run: sudo apt-get update && sudo apt-get install -y libxkbcommon-dev libgl1-mesa-dev libwayland-dev
       - name: Format
         working-directory: copper-pattern-generator
         run: cargo fmt --all --check
@@ -65,12 +67,13 @@ jobs:
         working-directory: copper-pattern-generator
         env:
           RUSTDOCFLAGS: -D warnings
+          CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS: --cfg getrandom_backend="wasm_js"
         run: >-
           python3 scripts/clean-build.py
           clippy --locked --workspace --all-targets -- -D warnings :::
           test --locked --workspace :::
           doc --locked --workspace --no-deps :::
-          clippy --locked --target wasm32-unknown-unknown -p position-sensor -- -D warnings
+          clippy --locked --target wasm32-unknown-unknown -p copper-lab --lib -- -D warnings
       # The `rust-version` of the workspace.
       - uses: dtolnay/rust-toolchain@master
         with:

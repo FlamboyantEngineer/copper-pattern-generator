@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/copper-layout", "crates/planar-transformer", "crates/position-sensor"]
+members = ["crates/copper-lab", "crates/copper-layout", "crates/planar-transformer", "crates/position-sensor"]
 
 [workspace.package]
 version = "0.1.0"
@@ -14,6 +14,12 @@ repository = "https://github.com/FlamboyantEngineer/copper-pattern-generator"
 # used from sibling checkouts (.github/workflows/ci.yml clones them next to this repository).
 ecad-model = { path = "../pcb-viewer-rust/crates/ecad-model", version = "0.1.0", default-features = false }
 ecad-generate = { path = "../pcb-viewer-rust/crates/ecad-generate", version = "0.1.0", default-features = false }
+ecad-draw = { path = "../pcb-viewer-rust/crates/ecad-draw", version = "0.1.0" }
+ecad-egui = { path = "../pcb-viewer-rust/crates/ecad-egui", version = "0.1.0" }
+pcb-scene3d = { path = "../pcb-viewer-rust/crates/pcb-scene3d", version = "0.1.0" }
+rusty-theme = { path = "../rusty-components/crates/theme", version = "0.1.0", default-features = false, features = ["geist", "fallback-fonts"] }
+rusty-components = { path = "../rusty-components/crates/components", version = "0.1.0", default-features = false }
+eframe = { version = "0.38", default-features = false, features = ["glow", "default_fonts"] }
 kicad-tools = { path = "../kicad-tools-rust", version = "0.1.0" }
 altium-tools = { path = "../altium-tools-rust", version = "0.1.0" }
 copper-layout = { path = "crates/copper-layout", version = "0.1.0" }
@@ -104,3 +110,11 @@ similar_names = "allow"
 many_single_char_names = "allow"
 too_many_lines = "allow"
 struct_excessive_bools = "allow"
+
+# The web build: small and fast enough for the 3D view.
+[profile.web]
+inherits = "release"
+opt-level = "s"
+lto = "thin"
+codegen-units = 1
+strip = "debuginfo"
