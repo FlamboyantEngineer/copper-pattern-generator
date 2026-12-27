@@ -41,7 +41,7 @@ pub(crate) struct Body<'a> {
 }
 
 impl<'a> Body<'a> {
-    /// The core of a transformer.
+    /// The core of a transformer around a board of this thickness in millimetres.
     ///
     /// # Errors
     ///
@@ -50,6 +50,7 @@ impl<'a> Body<'a> {
     pub(crate) fn new(
         of: &'a Ferrite,
         transformer: &Transformer,
+        board: f64,
         around: &Pillars,
     ) -> Result<Self, Vec<Diagnostic>> {
         let mut problems = Vec::new();
@@ -57,10 +58,10 @@ impl<'a> Body<'a> {
             let problem = Diagnostic::error("transformer.ferrite", message);
             problems.push(ids.iter().fold(problem, |p, id| p.about(*id)));
         };
-        let (length, board) = (of.pillar_length, transformer.board_thickness);
+        let length = of.pillar_length;
         if length < board {
             let message = format!(
-                "A board of {board} mm does not fit between plates that are {length} mm apart."
+                "A board of {board:.3} mm does not fit between plates that are {length} mm apart."
             );
             refuse(message, &["pillar_length", "board_thickness"]);
         }
@@ -173,7 +174,11 @@ impl<'a> Body<'a> {
             ..Model3d::from_path("")
         });
         part.height = Some(mm(self.above()));
-        for (edge, layer, width) in [
+        let pillars = self
+            .pillars
+            .iter()
+            .map(|(pillar, _)| (pillar.contour(), Layer::Fabrication(Side::Top), FABRICATION));
+        let plates = [
             (
                 self.plate.grown(ROOM),
                 Layer::Courtyard(Side::Top),
@@ -185,8 +190,10 @@ impl<'a> Body<'a> {
                 COURTYARD,
             ),
             (self.plate, Layer::Fabrication(Side::Top), FABRICATION),
-        ] {
-            let shape = Shape::Polygon(Polygon::simple(edge.opening().contour()));
+        ];
+        let plates = plates.map(|(edge, layer, width)| (edge.opening().contour(), layer, width));
+        for (edge, layer, width) in plates.into_iter().chain(pillars) {
+            let shape = Shape::Polygon(Polygon::simple(edge));
             board.graphics.push(Graphic {
                 component: Some(0),
                 ..Graphic::new(

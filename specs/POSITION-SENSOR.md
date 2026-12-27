@@ -39,6 +39,7 @@ coils of kicad-ips-coil-generator for 54 sets of values.
 - **3.3** The middle can be brought out. Of an odd number of turns it is not the middle (`sensor.uneven-tap`).
 - **3.4** A turn goes to the next by a slanted piece at a gap that also has the ends.
 - **3.5** The gap to the receiver coils is at least what their vias need.
+- **3.6** It can be left out, for receiver coils alone.
 
 ## CP-POS-4 Rules
 
@@ -51,11 +52,12 @@ coils of kicad-ips-coil-generator for 54 sets of values.
 - **5.1** `RX1+` and `RX1-` are the ends of the first receiver coil, and so on, `TX+` and `TX-` those of the excitation
   coil and `TXCT` its middle. The list of ends begins with the excitation coil and follows each coil.
 - **5.2** Figures: signal and strongest harmonic over one winding, the length, resistance and greatest inductance of each
-  coil, the inductance of the excitation coil and the capacitors for its frequency. The inductances are estimates and
-  say so.
+  coil, the turns and the inductance of the excitation coil and the capacitors for its frequency, how far the chords of a
+  curve are from it, and the smallest gap of the copper. The inductances are estimates and say so.
 - **5.3** Board layers besides the outer two stay empty, which is said (`sensor.outer-layers`).
 - **5.4** Coils closer than the clearance give a warning with the place (`sensor.clearance`), and coils that touch are
   refused (`sensor.short`).
+- **5.5** Coils that are refused for touching can still be drawn, to show where.
 
 ## CP-POS-6 The target
 

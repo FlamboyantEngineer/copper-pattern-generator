@@ -155,6 +155,9 @@ pub struct Layer {
     pub clearance: Option<f64>,
     /// The thickness of the copper in micrometres, `None` for that of the rules.
     pub copper_thickness: Option<f64>,
+    /// The distance to the next copper layer below in millimetres, `None` for an equal share of what the board has left.
+    /// The last layer has none.
+    pub dielectric_below: Option<f64>,
     /// The side of the pillar where vias take both ends of a spiral to the outer layers, `None` for ends on the layer.
     pub via_side: Option<Side>,
 }
@@ -169,6 +172,7 @@ impl Default for Layer {
             track_width: None,
             clearance: None,
             copper_thickness: None,
+            dielectric_below: None,
             via_side: None,
         }
     }
@@ -188,6 +192,8 @@ pub enum Role {
 pub struct Winding {
     /// Its short name, such as `P1`.
     pub name: String,
+    /// What it is for, such as `5 V`. Empty when there is nothing to say.
+    pub label: String,
     /// Its side.
     pub role: Role,
     /// How its coils are joined in the circuit: `series`, `parallel`, or coils with `+` for series, `|` for parallel, `!`
@@ -200,8 +206,18 @@ impl Winding {
     pub fn new(name: &str, role: Role) -> Self {
         Self {
             name: name.to_owned(),
+            label: String::new(),
             role,
             connection: "series".to_owned(),
+        }
+    }
+
+    /// The name with the label.
+    pub(crate) fn title(&self) -> String {
+        if self.label.is_empty() {
+            self.name.clone()
+        } else {
+            format!("{} ({})", self.name, self.label)
         }
     }
 }
@@ -220,6 +236,38 @@ pub enum Outline {
         /// Along y.
         height: f64,
     },
+}
+
+/// What is between the copper layers.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Laminate {
+    /// Its name.
+    pub name: &'static str,
+    /// Its relative permittivity.
+    pub permittivity: f64,
+}
+
+/// The laminates to choose from. The permittivity is a nominal one, and that of a real board depends on its glass, its
+/// resin and the frequency.
+pub const LAMINATES: [Laminate; 12] = [
+    Laminate::new("FR-4", 4.3),
+    Laminate::new("Isola FR408HR", 3.68),
+    Laminate::new("Panasonic MEGTRON 6", 3.34),
+    Laminate::new("Isola I-Tera MT40", 3.45),
+    Laminate::new("Isola Astra MT77", 3.0),
+    Laminate::new("Rogers RO4003C", 3.55),
+    Laminate::new("Rogers RO4350B", 3.66),
+    Laminate::new("Rogers RO4360G2", 6.4),
+    Laminate::new("Rogers RT/duroid 5880", 2.2),
+    Laminate::new("Rogers RT/duroid 6002", 2.94),
+    Laminate::new("Polyimide", 3.4),
+    Laminate::new("PTFE", 2.1),
+];
+
+impl Laminate {
+    const fn new(name: &'static str, permittivity: f64) -> Self {
+        Self { name, permittivity }
+    }
 }
 
 /// What the board maker can do, in millimetres.
@@ -253,6 +301,10 @@ pub struct Magnetics {
     pub frequency: f64,
     /// The temperature of the copper in °C.
     pub temperature: f64,
+    /// The resistivity of the copper at 20 °C in nanoohm metres.
+    pub resistivity: f64,
+    /// By how much of it the resistivity grows, in percent per °C.
+    pub warming: f64,
 }
 
 /// A planar transformer.
@@ -268,8 +320,11 @@ pub struct Transformer {
     pub outer_pillar: Pillar,
     /// The ferrite of the core, `None` for a footprint without a model of it.
     pub ferrite: Option<Ferrite>,
-    /// The thickness of the board in millimetres.
+    /// The thickness of the board in millimetres, copper included. Layers that all have a distance of their own
+    /// ([`Layer::dielectric_below`]) make the board as thick as they are together.
     pub board_thickness: f64,
+    /// What is between its copper layers.
+    pub laminate: Laminate,
     /// The distance from a pillar to the edge of its opening in the board, in millimetres.
     pub pillar_gap: f64,
     /// The least distance from that edge to copper, in millimetres.
@@ -296,6 +351,14 @@ pub struct Transformer {
     pub magnetics: Magnetics,
 }
 
+impl Transformer {
+    /// How many pillars windings go around.
+    pub(crate) const fn pillar_count(&self) -> usize {
+        let (rows, columns) = self.core.grid();
+        rows * columns
+    }
+}
+
 impl Default for Transformer {
     fn default() -> Self {
         Self {
@@ -316,6 +379,7 @@ impl Default for Transformer {
             },
             ferrite: Some(Ferrite::default()),
             board_thickness: 1.6,
+            laminate: LAMINATES[0],
             pillar_gap: 0.2,
             copper_gap: 0.3,
             pattern: Pattern::Spiral,
@@ -348,6 +412,8 @@ impl Default for Transformer {
                 path_length: 40.0,
                 frequency: 100.0,
                 temperature: 20.0,
+                resistivity: copper_layout::COPPER_RESISTIVITY * 1e9,
+                warming: 0.393,
             },
         }
     }

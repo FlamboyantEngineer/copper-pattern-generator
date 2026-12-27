@@ -22,14 +22,16 @@ path = "src/main.rs"
 [dependencies]
 ecad-draw = { workspace = true }
 ecad-egui = { workspace = true, features = ["generate", "legend", "liberation-fonts", "step"] }
-ecad-generate = { workspace = true }
+ecad-generate = { workspace = true, features = ["serde"] }
 ecad-model = { workspace = true }
+ecad-svg = { workspace = true }
 kicad-tools = { workspace = true }
 pcb-scene3d = { workspace = true }
 planar-transformer = { workspace = true }
 position-sensor = { workspace = true }
 rusty-components = { workspace = true }
 rusty-theme = { workspace = true }
+serde_json = { workspace = true }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 eframe = { workspace = true, features = ["x11", "wayland"] }
@@ -39,7 +41,7 @@ eframe = { workspace = true }
 log = "0.4"
 wasm-bindgen = "0.2"
 wasm-bindgen-futures = "0.4"
-web-sys = { version = "0.3", features = ["Window", "Document", "HtmlCanvasElement", "Element", "Location"] }
+web-sys = { version = "0.3", features = ["Window", "Document", "HtmlCanvasElement", "Element", "Location", "Storage"] }
 
 [dev-dependencies]
 egui_kittest = "0.38"

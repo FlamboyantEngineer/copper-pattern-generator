@@ -2,6 +2,7 @@
 
 use ecad_generate::{About, Generated, Generator, Parameter, Values};
 use ecad_model::Diagnostic;
+use ecad_model::board::Board;
 
 use crate::{Centerline, Rules, Sensor, Target, TargetForm};
 
@@ -88,7 +89,10 @@ impl Generator for CoilGenerator {
                 [1, 12],
             )
             .group(COILS)
-            .help("In series. More give a larger signal with fewer harmonics and need more vias."),
+            .help(
+                "In series. More give a larger signal with fewer harmonics, and more resistance and vias. A turn needs about \
+                 two periods more than windings for two receiver coils, and more than twice as many for three.",
+            ),
         ];
         out.extend(shape(&default));
         out.extend(excitation(&default));
@@ -98,6 +102,10 @@ impl Generator for CoilGenerator {
 
     fn generate(&self, values: &Values) -> Result<Generated, Vec<Diagnostic>> {
         Sensor::from_values(values).coils()
+    }
+
+    fn draft(&self, values: &Values) -> Option<Board> {
+        Sensor::from_values(values).draft()
     }
 }
 
@@ -151,15 +159,21 @@ fn shape(default: &Sensor) -> [Parameter; 6] {
     ]
 }
 
-fn excitation(default: &Sensor) -> [Parameter; 6] {
-    [
+fn excitation(default: &Sensor) -> Vec<Parameter> {
+    let shown = Parameter::flag("excitation", "Excitation coil", default.excitation)
+        .group(EXCITATION)
+        .help(
+            "Off for the receiver coils alone, when the coil that is driven is a part of its own.",
+        );
+    let coil = [
         Parameter::count(
             "excitation_turns",
             "Turns per layer",
             default.excitation_turns,
             [1, 100],
         )
-        .group(EXCITATION),
+        .group(EXCITATION)
+        .help("Many chips need 1 to 2 µH. With less their driver has to give more current."),
         Parameter::flag(
             "excitation_two_layers",
             "On both layers",
@@ -200,8 +214,10 @@ fn excitation(default: &Sensor) -> [Parameter; 6] {
         )
         .range(0.01, 100.0)
         .group(EXCITATION)
-        .help("For the size of the capacitors only."),
-    ]
+        .help("For the size of the capacitors only. Take the one of the chip."),
+    ];
+    let coil = coil.into_iter().map(|p| p.when("excitation", true));
+    std::iter::once(shown).chain(coil).collect()
 }
 
 fn rules(default: &Sensor) -> [Parameter; 8] {
@@ -237,7 +253,7 @@ fn rules(default: &Sensor) -> [Parameter; 8] {
             .range(0.05, 10.0)
             .group(RULES)
             .advanced()
-            .help("For the inductance of two layers."),
+            .help("For the inductance of two layers. A thin board also lets less of the excitation into the receiver coils."),
     ]
 }
 
@@ -284,6 +300,7 @@ impl Sensor {
         }
         for (id, into) in [
             ("reversal_points", &mut out.reversal_points),
+            ("excitation", &mut out.excitation),
             ("excitation_two_layers", &mut out.excitation_two_layers),
             ("excitation_center_tap", &mut out.excitation_center_tap),
         ] {

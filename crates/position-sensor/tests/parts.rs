@@ -85,16 +85,21 @@ fn values_that_make_no_sensor_are_refused() {
     assert_eq!(codes(&tap), ["sensor.center-tap"]);
 }
 
-/// CP-POS-5.4
-#[test]
-fn coils_that_touch_are_refused() {
-    let dense = Values::default()
+/// Coils with too little room.
+fn touching() -> Values {
+    Values::default()
         .with("phases", "3")
         .with("windings", 3.0)
         .with("period", 90.0)
         .with("arc", 180.0)
         .with("inner_diameter", 48.8)
-        .with("outer_diameter", 70.8);
+        .with("outer_diameter", 70.8)
+}
+
+/// CP-POS-5.4
+#[test]
+fn coils_that_touch_are_refused() {
+    let dense = touching();
     let problems = run(&CoilGenerator, &dense).unwrap_err();
     assert_eq!(problems[0].code, "sensor.short");
     assert!(problems[0].at.is_some());
@@ -216,4 +221,46 @@ fn a_target_can_be_cut_from_metal() {
         problems[0].items,
         ["bore_diameter", "edge_margin", "hub_diameter"]
     );
+}
+
+/// CP-POS-3.6
+#[test]
+fn the_receiver_coils_can_be_the_whole_part() {
+    // The tap of a coil that is not there is no fault.
+    let alone = Values::default()
+        .with("excitation", false)
+        .with("excitation_turns", 1.0)
+        .with("excitation_center_tap", true);
+    let (made, both) = (coils(&alone), coils(&Values::default()));
+    let pads: Vec<_> = made.terminals.iter().map(|t| t.pad.as_str()).collect();
+    assert_eq!(pads, ["RX1+", "RX1-", "RX2+", "RX2-"]);
+    assert!(made.figures.iter().all(|f| !f.id.starts_with("tx")));
+    assert_eq!(made.board.components[0].net_ties.len(), 2);
+    assert!(made.board.bbox().width() < both.board.bbox().width());
+    assert_eq!(made.board.vias.len(), both.board.vias.len());
+}
+
+/// CP-POS-5.5
+#[test]
+fn coils_that_touch_can_be_drawn() {
+    let drawn = ecad_generate::draft(&CoilGenerator, &touching()).unwrap();
+    assert_eq!(drawn.components.len(), 1);
+    assert!(drawn.tracks.len() > 100, "{}", drawn.tracks.len());
+    let none = Values::default().with("inner_diameter", 200.0);
+    assert!(ecad_generate::draft(&CoilGenerator, &none).is_none());
+}
+
+/// CP-POS-5.2
+#[test]
+fn the_smallest_gap_and_the_curves_are_figures() {
+    let figure = |values: &Values, id: &str| {
+        let made = coils(values);
+        made.figures.into_iter().find(|f| f.id == id).unwrap()
+    };
+    let gap = figure(&Values::default(), "smallest_gap");
+    assert!((0.149..=0.3).contains(&gap.value), "{gap:?}");
+    let coarse = Values::default().with("points_per_period", 90.0);
+    let [fine, coarse] = [Values::default(), coarse].map(|v| figure(&v, "chord_error").value);
+    // Half the points make four times the deviation.
+    assert!((coarse / fine - 4.0).abs() < 0.01, "{coarse} {fine}");
 }

@@ -37,6 +37,7 @@ impl Transformer {
             ("permeability", magnetics.permeability),
             ("magnetic_length", magnetics.path_length),
             ("frequency", magnetics.frequency),
+            ("resistivity", magnetics.resistivity),
         ];
         if self.core == Core::Single {
             above_zero.push(("outer_pillar_width", self.outer_pillar.width));
@@ -52,6 +53,7 @@ impl Transformer {
             ("lead_radius", self.lead_radius),
             ("pad_diameter", self.pad_diameter),
             ("inductance_factor", magnetics.inductance_factor),
+            ("warming", magnetics.warming),
         ];
         if let Some(ferrite) = &self.ferrite {
             above_zero.push(("plate_thickness", ferrite.plate_thickness));
@@ -112,13 +114,19 @@ impl Transformer {
         }
         if let Stack::Layers(layers) = &self.stack {
             let bad = |layer: &Layer| {
-                let own = [layer.track_width, layer.clearance, layer.copper_thickness];
+                let own = [
+                    layer.track_width,
+                    layer.clearance,
+                    layer.copper_thickness,
+                    layer.dielectric_below,
+                ];
                 own.into_iter()
                     .flatten()
                     .any(|v| !(1e-3..=1e4).contains(&v))
             };
             if layers.iter().any(bad) {
-                let message = "A layer has a track width, clearance or thickness that is none.";
+                let message =
+                    "A layer has a track width, clearance, thickness or distance that is none.";
                 out.push(Diagnostic::error("transformer.size", message).about("layers"));
             }
         }

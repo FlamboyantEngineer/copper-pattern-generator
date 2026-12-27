@@ -2,9 +2,11 @@
 
 use ecad_generate::{About, Generated, Generator, Parameter, Values};
 use ecad_model::Diagnostic;
+use ecad_model::board::Board;
 
 use crate::transformer::{
-    Core, Ferrite, Layer, Order, Outline, Parts, Pattern, Role, Side, Stack, Transformer, Winding,
+    Core, Ferrite, LAMINATES, Layer, Order, Outline, Parts, Pattern, Role, Side, Stack,
+    Transformer, Winding,
 };
 
 const CORE: &str = "Core";
@@ -50,6 +52,10 @@ impl Generator for TransformerGenerator {
 
     fn generate(&self, values: &Values) -> Result<Generated, Vec<Diagnostic>> {
         Transformer::from_values(values).windings()
+    }
+
+    fn draft(&self, values: &Values) -> Option<Board> {
+        Transformer::from_values(values).draft()
     }
 }
 
@@ -167,6 +173,7 @@ fn windings(default: &Transformer) -> Vec<Parameter> {
     });
     let columns = vec![
         Parameter::text("name", "Name", "").help("Letters and digits, such as P1."),
+        Parameter::text("label", "Label", "").help("What it is for, such as 5 V. For people only."),
         Parameter::choice(
             "role",
             "Side",
@@ -230,6 +237,10 @@ fn layers() -> Vec<Parameter> {
         optional("track_width", "Track width", "mm"),
         optional("clearance", "Clearance", "mm"),
         optional("copper_thickness", "Copper thickness", "µm"),
+        optional("dielectric_below", "Distance to the next layer", "mm").help(
+            "To the copper below, 0 for an equal share of what the board has left. When all have one, they make the \
+             thickness of the board. The last layer has none.",
+        ),
     ];
     let row = |winding: &str, mirrored: bool| {
         Values::default()
@@ -289,7 +300,16 @@ fn rules(default: &Transformer) -> Vec<Parameter> {
             "board_thickness",
             "Board thickness",
             default.board_thickness,
-        ),
+        )
+        .help("With all copper, without the solder mask."),
+        Parameter::choice(
+            "laminate",
+            "Laminate",
+            LAMINATES[0].name,
+            &LAMINATES.map(|l| (l.name, l.name)),
+        )
+        .advanced()
+        .help("For the list of layers. No figure depends on it."),
         length("track_width", "Track width", rules.track_width),
         length("clearance", "Clearance", rules.clearance),
         length("via_diameter", "Via diameter", rules.via_diameter),
@@ -314,6 +334,14 @@ fn magnetics(default: &Transformer) -> Vec<Parameter> {
         Parameter::number("frequency", "Frequency", magnetics.frequency, "kHz").range(0.001, 10_000.0),
         Parameter::number("temperature", "Copper temperature", magnetics.temperature, "°C")
             .range(-100.0, 300.0),
+        Parameter::number("resistivity", "Copper resistivity", magnetics.resistivity, "nΩ m")
+            .range(0.1, 10_000.0)
+            .advanced()
+            .help("At 20 °C."),
+        Parameter::number("warming", "Resistance per °C", magnetics.warming, "%")
+            .range(0.0, 10.0)
+            .advanced()
+            .help("By how much the resistance grows with each °C above 20 °C."),
         Parameter::number(
             "inductance_factor",
             "Inductance factor",
@@ -393,6 +421,8 @@ impl Transformer {
             ("grid", &mut rules.grid),
             ("frequency", &mut magnetics.frequency),
             ("temperature", &mut magnetics.temperature),
+            ("resistivity", &mut magnetics.resistivity),
+            ("warming", &mut magnetics.warming),
             ("inductance_factor", &mut magnetics.inductance_factor),
             ("permeability", &mut magnetics.permeability),
             ("magnetic_length", &mut magnetics.path_length),
@@ -400,6 +430,9 @@ impl Transformer {
             values.read_number(id, into);
         }
         values.read_flag("fill", &mut out.fill);
+        let laminate = LAMINATES.into_iter();
+        let mut laminate = laminate.filter(|l| Some(l.name) == values.text("laminate"));
+        out.laminate = laminate.next().unwrap_or(out.laminate);
         out.core = match values.text("core") {
             Some("single") => Core::Single,
             Some("pair") => Core::Pair,
@@ -476,6 +509,8 @@ fn winding(values: &Values) -> Winding {
     };
     let mut out = Winding::new(values.text("name").unwrap_or_default().trim(), role);
     values.read_text("connection", &mut out.connection);
+    let label = values.text("label").unwrap_or_default().trim();
+    label.clone_into(&mut out.label);
     out
 }
 
@@ -493,5 +528,6 @@ fn layer(values: &Values) -> Layer {
     out.track_width = own("track_width");
     out.clearance = own("clearance");
     out.copper_thickness = own("copper_thickness");
+    out.dielectric_below = own("dielectric_below");
     out
 }

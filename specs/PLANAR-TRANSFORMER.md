@@ -25,6 +25,9 @@ of matrix-transformer-generator. 441 were compared while this was written.
   Layers that are left are in the middle (`transformer.bare-layer`).
 - **2.3** With a balanced field the two outer layers have tracks of twice the width, since they see the field of one side
   only. That needs three layers, or four when the turns divide evenly by the pillars.
+- **2.4** The board is as thick as told, with one material between the layers. A layer can have a distance to the next one of
+  its own, and the others share what is left. The part has the layers with their windings, thicknesses and material.
+- **2.5** Copper and distances that are thicker than the board are refused (`transformer.board-thickness`).
 
 ## CP-TRA-3 Spirals
 
@@ -61,15 +64,20 @@ of matrix-transformer-generator. 441 were compared while this was written.
 - **6.3** Parallel coils have the same turns in the same direction around every pillar (`transformer.parallel-coils`).
 - **6.4** Copper that is closer than the clearance to other copper, or closer than the gap to an opening, is refused
   (`transformer.clearance`, `transformer.pillar-clearance`). A curve is measured along chords, which allows 2 µm.
+- **6.5** Copper that is refused for a clearance can still be drawn, to show where. Nothing is drawn of values that no
+  layout follows from.
 
 ## CP-TRA-7 Figures
 
 - **7.1** For each winding: turns around all pillars, ratio of the first primary winding to it, length, resistance at the given
-  temperature and magnetizing inductance.
+  temperature, magnetizing inductance with its reactance at the frequency, and the least copper section. A winding can
+  have a label that says what it is for.
 - **7.2** The turns around all wound pillars drive one field, so the inductance grows with the square of their sum. It comes from
   the inductance factor of the core, or from its permeability and the length of its field lines.
 - **7.3** Resistance is that of the copper as drawn, filled or not, without vias and for direct current. The skin depth tells
   whether the current fills the copper. Leakage, capacitance and losses are not calculated.
+- **7.4** The notes tell the turns around each pillar, the heat of the copper at 1 A, the area of all pillars and how the field
+  can be balanced when it is not. The copper has a resistivity at 20 °C and a coefficient for its temperature.
 
 ## CP-TRA-8 Ferrite
 
