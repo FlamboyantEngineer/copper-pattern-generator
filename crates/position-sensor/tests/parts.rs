@@ -52,7 +52,7 @@ fn three_phases_have_three_coils() {
     assert_eq!(made.terminals[4].winding, "RX_P3");
 }
 
-/// CP-LAY-3.3: the files hold the copper, and only Altium has no word for pads that are all joined.
+/// CP-LAY-3.4: the files hold the copper, and only Altium has no word for pads that are all joined.
 #[test]
 fn both_formats_take_the_coils() {
     let made = coils(&Values::default().with("excitation_two_layers", true));

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/copper-layout", "crates/position-sensor"]
+members = ["crates/copper-layout", "crates/planar-transformer", "crates/position-sensor"]
 
 [workspace.package]
 version = "0.1.0"
@@ -17,6 +17,7 @@ ecad-generate = { path = "../pcb-viewer-rust/crates/ecad-generate", version = "0
 kicad-tools = { path = "../kicad-tools-rust", version = "0.1.0" }
 altium-tools = { path = "../altium-tools-rust", version = "0.1.0" }
 copper-layout = { path = "crates/copper-layout", version = "0.1.0" }
+planar-transformer = { path = "crates/planar-transformer", version = "0.1.0" }
 position-sensor = { path = "crates/position-sensor", version = "0.1.0" }
 serde_json = "1"
 

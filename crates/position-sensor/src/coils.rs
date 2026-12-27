@@ -210,7 +210,7 @@ impl Sensor {
 /// The least radius of the copper so far.
 fn innermost(layout: &Layout) -> f64 {
     let wires = layout.wires.iter().map(|(path, _)| match *path {
-        Path::Line { start, end } => start.length().min(end.length()),
+        Path::Line { .. } | Path::Curve(_) => path.at(0.0).length().min(path.at(1.0).length()),
         // The arcs of the receiver coils are all around the middle.
         Path::Arc { radius, .. } => radius,
     });

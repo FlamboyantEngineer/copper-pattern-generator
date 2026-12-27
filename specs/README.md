@@ -5,6 +5,7 @@ What the crates do, by numbered requirement. Tests name the numbers they check.
 | File | About | Crate |
 | --- | --- | --- |
 | [LAYOUT.md](LAYOUT.md) | Copper drawn by formula: conductors, gaps, footprints | `copper-layout` |
+| [PLANAR-TRANSFORMER.md](PLANAR-TRANSFORMER.md) | Windings of planar transformers | `planar-transformer` |
 | [POSITION-SENSOR.md](POSITION-SENSOR.md) | Coils and targets of inductive position sensors | `position-sensor` |
 
 The interface to programs is specified in

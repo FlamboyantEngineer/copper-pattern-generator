@@ -7,6 +7,7 @@ made.
 
 | Crate | What it makes |
 | --- | --- |
+| [`planar-transformer`](specs/PLANAR-TRANSFORMER.md) | Spirals and serpentines around the pillars of E, U and matrix cores, on 2 to 32 layers |
 | [`position-sensor`](specs/POSITION-SENSOR.md) | Receiver and excitation coils of rotary position sensors, as a full turn or an arc, and the metal target |
 | [`copper-layout`](specs/LAYOUT.md) | What the generators share: conductors, gaps between them, the footprint |
 
@@ -35,8 +36,8 @@ let file = kicad_tools::write::footprint(&coils.board, &Default::default())?;
 
 ## Limits
 
-- Inductances are estimates. Simulate or measure a coil before you rely on one.
-- KiCad's design rule check passes on the samples in the tests' references. Altium files are read back by
+- Inductances are estimates. Simulate or measure a coil or a transformer before you rely on one.
+- KiCad's design rule check passes on samples of every kind, with a warning about pads on inner layers. Altium files are read back by
   `altium-tools` and were not opened in Altium Designer.
 
 ## License

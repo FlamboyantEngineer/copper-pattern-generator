@@ -32,7 +32,7 @@ mod electric;
 mod layout;
 mod vector;
 
-pub use clearance::{Gap, Reach, smallest_gap};
+pub use clearance::{Gap, Reach, distance, smallest_gap};
 pub use electric::{COPPER_RESISTIVITY, resistance};
 pub use layout::{Area, End, Layout, Path, Trace, Via, Wire};
 pub use vector::Vec2;

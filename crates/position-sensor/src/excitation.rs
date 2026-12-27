@@ -158,6 +158,7 @@ impl<'a> Winding<'a> {
                     name: name.to_owned(),
                     position: spot.position,
                     diameter: self.sensor.excitation_pad(),
+                    drill: None,
                     layer: spot.layer,
                     net: self.net,
                     trace: spot.trace,

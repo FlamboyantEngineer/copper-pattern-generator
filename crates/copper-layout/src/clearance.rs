@@ -1,6 +1,6 @@
 //! The smallest gap between copper of different traces.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 use ecad_model::layer::Layer;
 
@@ -91,7 +91,7 @@ pub fn smallest_gap(layout: &Layout, reach: Reach) -> Option<Gap> {
         items.push(Item {
             ends: [end.position; 2],
             half: end.diameter / 2.0,
-            layer: Some(end.layer),
+            layer: end.drill.is_none().then_some(end.layer),
             trace: end.trace.names().map(|n| names.number(n)).collect(),
         });
     }
@@ -100,28 +100,35 @@ pub fn smallest_gap(layout: &Layout, reach: Reach) -> Option<Gap> {
     let cell = reach.gap.max(0.05) * 2.0;
     let place = |v: f64| (v / cell).floor() as i64;
     let mut grid: HashMap<(i64, i64), Vec<usize>> = HashMap::new();
+    let mut corners = Vec::with_capacity(items.len());
     for (index, item) in items.iter().enumerate() {
         let [a, b] = item.ends;
         let around = item.half + reach.gap / 2.0;
-        for x in place(a.x.min(b.x) - around)..=place(a.x.max(b.x) + around) {
-            for y in place(a.y.min(b.y) - around)..=place(a.y.max(b.y) + around) {
+        let first = (place(a.x.min(b.x) - around), place(a.y.min(b.y) - around));
+        corners.push(first);
+        for x in first.0..=place(a.x.max(b.x) + around) {
+            for y in first.1..=place(a.y.max(b.y) + around) {
                 grid.entry((x, y)).or_default().push(index);
             }
         }
     }
     let mut best: Option<(f64, Vec2, usize, usize)> = None;
-    let mut seen = HashSet::new();
     let mut cells: Vec<_> = grid.into_iter().collect();
     // The order of a hash map differs from run to run, and of equal gaps the first is reported.
     cells.sort_unstable();
-    for (_, here) in cells {
+    for (cell, here) in cells {
         for (n, &i) in here.iter().enumerate() {
             for &j in here.iter().skip(n + 1) {
                 let (Some(a), Some(b)) = (items.get(i), items.get(j)) else {
                     continue;
                 };
                 let apart = matches!((a.layer, b.layer), (Some(a), Some(b)) if a != b);
-                if apart || a.trace.iter().any(|t| b.trace.contains(t)) || !seen.insert((i, j)) {
+                // Two pieces share a rectangle of cells, and its first one is where they are measured.
+                let first = match (corners.get(i), corners.get(j)) {
+                    (Some(a), Some(b)) => (a.0.max(b.0), a.1.max(b.1)),
+                    _ => continue,
+                };
+                if apart || first != cell || a.trace.iter().any(|t| b.trace.contains(t)) {
                     continue;
                 }
                 let (distance, at) = distance(a.ends, b.ends);
@@ -143,7 +150,7 @@ pub fn smallest_gap(layout: &Layout, reach: Reach) -> Option<Gap> {
 }
 
 /// The distance of two straight lines and the middle of the closest place.
-fn distance([a0, a1]: [Vec2; 2], [b0, b1]: [Vec2; 2]) -> (f64, Vec2) {
+pub fn distance([a0, a1]: [Vec2; 2], [b0, b1]: [Vec2; 2]) -> (f64, Vec2) {
     let (along_a, along_b) = (a1 - a0, b1 - b0);
     let denominator = along_a.cross(along_b);
     if denominator.abs() > 1e-18 {

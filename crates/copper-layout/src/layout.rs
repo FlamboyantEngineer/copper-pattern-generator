@@ -4,7 +4,8 @@ use std::collections::BTreeMap;
 use std::sync::Arc as Shared;
 
 use ecad_model::board::{
-    Board, Component, Graphic, Net, NetId, Pad, PadKind, PadShape, Track, Via as BoardVia, ViaMask,
+    Board, Component, Drill, Graphic, Net, NetId, Pad, PadKind, PadShape, Track, Via as BoardVia,
+    ViaMask,
 };
 use ecad_model::geometry::{Contour, Point, Polygon, Shape, Size, Stroke, mm};
 use ecad_model::layer::{Layer, LayerSpan};
@@ -69,6 +70,8 @@ pub enum Path {
         /// How far it turns in radians, positive from x to y.
         sweep: f64,
     },
+    /// A cubic Bézier curve through its first and last point.
+    Curve([Vec2; 4]),
 }
 
 impl Path {
@@ -82,6 +85,13 @@ impl Path {
                 start,
                 sweep,
             } => center + Vec2::polar(radius, start + sweep * part),
+            Self::Curve([a, b, c, d]) => {
+                let rest = 1.0 - part;
+                a * rest.powi(3)
+                    + b * (3.0 * rest * rest * part)
+                    + c * (3.0 * rest * part * part)
+                    + d * part.powi(3)
+            }
         }
     }
 
@@ -90,13 +100,35 @@ impl Path {
         match self {
             Self::Line { start, end } => start.distance(end),
             Self::Arc { radius, sweep, .. } => (radius * sweep).abs(),
+            Self::Curve([a, b, c, d]) => {
+                let [ab, bc, cd] = [b - a, c - b, d - c];
+                let speed = |part: f64| {
+                    let rest = 1.0 - part;
+                    let along = ab * (rest * rest) + bc * (2.0 * rest * part) + cd * (part * part);
+                    3.0 * along.length()
+                };
+                // Gauss's rule of three points on each eighth.
+                let eighth = |n: u32| {
+                    let middle = (f64::from(n) + 0.5) / 8.0;
+                    let beside = 0.6_f64.sqrt() / 16.0;
+                    let ends = speed(middle - beside) + speed(middle + beside);
+                    (5.0 * ends + 8.0 * speed(middle)) / 18.0 / 8.0
+                };
+                (0..8).map(eighth).sum()
+            }
         }
     }
 
     /// Points along the path. No chord is more than `tolerance` away from it.
     pub fn points(self, tolerance: f64) -> Vec<Vec2> {
-        let Self::Arc { radius, .. } = self else {
-            return vec![self.at(0.0), self.at(1.0)];
+        let radius = match self {
+            Self::Line { start, end } => return vec![start, end],
+            Self::Arc { radius, .. } => radius,
+            Self::Curve(points) => {
+                let mut out = vec![points[0]];
+                flatten(points, tolerance, 20, &mut out);
+                return out;
+            }
         };
         let chord = (8.0 * radius * tolerance).max(1e-12).sqrt();
         let count = (self.length() / chord).ceil().max(2.0) as u32;
@@ -122,6 +154,32 @@ impl Path {
                 start_angle: start.to_degrees(),
                 sweep: sweep.to_degrees(),
             },
+            Self::Curve(points) => Shape::Bezier {
+                points: points.map(point),
+            },
+        }
+    }
+
+    /// The path with all lengths multiplied.
+    #[must_use]
+    pub fn scaled(self, by: f64) -> Self {
+        match self {
+            Self::Line { start, end } => Self::Line {
+                start: start * by,
+                end: end * by,
+            },
+            Self::Arc {
+                center,
+                radius,
+                start,
+                sweep,
+            } => Self::Arc {
+                center: center * by,
+                radius: radius * by,
+                start,
+                sweep,
+            },
+            Self::Curve(points) => Self::Curve(points.map(|p| p * by)),
         }
     }
 
@@ -142,8 +200,27 @@ impl Path {
                 start: -start,
                 sweep: -sweep,
             },
+            Self::Curve(points) => Self::Curve(points.map(mirrored)),
         }
     }
+}
+
+/// Adds the points of a curve after its first, halving it until its control points are within `tolerance` of the chord.
+fn flatten([a, b, c, d]: [Vec2; 4], tolerance: f64, depth: u32, out: &mut Vec<Vec2>) {
+    let beside = |p: Vec2| match (d - a).unit() {
+        Some(along) => along.cross(p - a).abs(),
+        None => a.distance(p),
+    };
+    if depth == 0 || (beside(b) <= tolerance && beside(c) <= tolerance) {
+        out.push(d);
+        return;
+    }
+    let middle = |p: Vec2, q: Vec2| (p + q) * 0.5;
+    let (ab, bc, cd) = (middle(a, b), middle(b, c), middle(c, d));
+    let (abc, bcd) = (middle(ab, bc), middle(bc, cd));
+    let half = middle(abc, bcd);
+    flatten([a, ab, abc, half], tolerance, depth - 1, out);
+    flatten([half, bcd, cd, d], tolerance, depth - 1, out);
 }
 
 const fn mirrored(p: Vec2) -> Vec2 {
@@ -191,6 +268,8 @@ pub struct End {
     pub position: Vec2,
     /// The diameter of the pad in millimetres.
     pub diameter: f64,
+    /// The diameter of the plated hole of a pad on all layers, `None` for a pad on its layer only.
+    pub drill: Option<f64>,
     /// The layer the copper ends on.
     pub layer: Layer,
     /// The net, a place in [`Layout::nets`].
@@ -216,6 +295,8 @@ pub struct Layout {
     pub outlines: Vec<Contour>,
     /// Openings of the board.
     pub cutouts: Vec<Contour>,
+    /// The copper layers of the board, at least two.
+    pub copper_layers: u8,
 }
 
 impl Layout {
@@ -306,13 +387,26 @@ impl Layout {
             Pad {
                 component: Some(0),
                 number: end.pad.clone(),
-                kind: PadKind::Smd,
+                kind: if end.drill.is_some() {
+                    PadKind::ThroughHole
+                } else {
+                    PadKind::Smd
+                },
                 position: point(end.position),
                 shape: PadShape::Circle,
                 size: Size::new(side, side),
-                copper: Some(LayerSpan {
-                    from: end.layer,
-                    to: end.layer,
+                copper: Some(if end.drill.is_some() {
+                    LayerSpan::THROUGH
+                } else {
+                    LayerSpan {
+                        from: end.layer,
+                        to: end.layer,
+                    }
+                }),
+                drill: end.drill.map(|drill| Drill {
+                    diameter: mm(drill),
+                    plated: true,
+                    ..Drill::default()
                 }),
                 net: Some(net_of(&end.pad)),
                 ..Pad::default()
@@ -369,7 +463,7 @@ impl Layout {
             graphics: areas.collect(),
             outlines: self.outlines.clone(),
             cutouts: self.cutouts.clone(),
-            copper_layer_count: 2,
+            copper_layer_count: self.copper_layers.max(2),
             nets,
             ..Board::default()
         }

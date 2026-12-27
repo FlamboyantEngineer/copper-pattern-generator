@@ -37,7 +37,7 @@ fn a_full_turn_is_split() {
     assert!((layout.length(net) - TAU * 5.0).abs() < 1e-9);
 }
 
-/// CP-LAY-1.3
+/// CP-LAY-1.4
 #[test]
 fn a_mirrored_layout_keeps_its_lengths() {
     let mut layout = Layout::default();
@@ -90,6 +90,7 @@ fn copper_goes_with_the_first_end() {
             name: pad.to_owned(),
             position: Vec2::new(x, 0.0),
             diameter: 0.5,
+            drill: None,
             layer: Layer::TOP_COPPER,
             net,
             trace: Trace::new("a"),
@@ -99,4 +100,47 @@ fn copper_goes_with_the_first_end() {
     assert_eq!(board.tracks[0].net, board.pads[0].net);
     assert_ne!(board.pads[0].net, board.pads[1].net);
     assert_eq!(board.components[0].net_ties, [["1", "2"]]);
+}
+
+/// CP-LAY-1.3
+#[test]
+fn a_curve_has_the_length_and_the_gap_of_its_shape() {
+    // The usual curve for a quarter of a circle, within 0.03 % of its radius.
+    let handle = 5.0 * 0.552_284_75;
+    let quarter = Path::Curve([
+        Vec2::new(5.0, 0.0),
+        Vec2::new(5.0, handle),
+        Vec2::new(handle, 5.0),
+        Vec2::new(0.0, 5.0),
+    ]);
+    assert!((quarter.length() - TAU / 4.0 * 5.0).abs() < 2e-3);
+    let mut layout = Layout::default();
+    let net = layout.net("coil");
+    layout.wires.push((quarter, wire(net, "a")));
+    layout.arc(Vec2::ZERO, 4.0, 0.0, TAU / 4.0, &wire(net, "b"));
+    let gap = smallest_gap(&layout, reach(2.0)).unwrap();
+    assert!((gap.width - 0.8).abs() < 4e-3, "{}", gap.width);
+}
+
+/// CP-LAY-3.2, CP-LAY-3.3
+#[test]
+fn a_drilled_end_is_copper_on_every_layer() {
+    let mut layout = Layout::default();
+    let (net, other) = (layout.net("coil"), layout.net("other"));
+    layout.lines(&[Vec2::ZERO, Vec2::new(3.0, 0.0)], &wire(net, "a"));
+    layout.ends.push(End {
+        pad: "1".to_owned(),
+        name: "1".to_owned(),
+        position: Vec2::ZERO,
+        diameter: 0.6,
+        drill: Some(0.3),
+        layer: Layer::TOP_COPPER,
+        net,
+        trace: Trace::new("a"),
+    });
+    let mut below = wire(other, "c");
+    below.layer = Layer::BOTTOM_COPPER;
+    layout.lines(&[Vec2::new(0.0, 1.0), Vec2::new(3.0, 1.0)], &below);
+    let gap = smallest_gap(&layout, reach(2.0)).unwrap();
+    assert!((gap.width - 0.6).abs() < 1e-9, "{}", gap.width);
 }

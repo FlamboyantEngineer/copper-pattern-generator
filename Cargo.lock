@@ -120,6 +120,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "planar-transformer"
+version = "0.1.0"
+dependencies = [
+ "altium-tools",
+ "copper-layout",
+ "ecad-generate",
+ "ecad-model",
+ "kicad-tools",
+ "serde_json",
+]
+
+[[package]]
 name = "position-sensor"
 version = "0.1.0"
 dependencies = [
