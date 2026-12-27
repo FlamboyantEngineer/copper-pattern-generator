@@ -32,8 +32,7 @@ rusty-components = { workspace = true }
 rusty-theme = { workspace = true }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-# Without `clipboard` the desktop window copies to itself only.
-eframe = { workspace = true, features = ["clipboard", "wayland", "x11"] }
+eframe = { workspace = true, features = ["x11", "wayland"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 eframe = { workspace = true }

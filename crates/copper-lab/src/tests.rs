@@ -141,21 +141,23 @@ fn all_copper_of_a_transformer_belongs_to_a_winding() {
 
 /// CP-LAB-3.2
 #[test]
-fn the_footprint_is_copied_for_kicad() {
+fn the_footprint_is_saved_for_kicad() {
+    let folder = std::env::temp_dir().join(format!("copper-lab-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).expect("a folder");
     let mut h = window([1400.0, 900.0], "planar-transformer");
-    h.get_by_label("Copy for KiCad").click();
-    h.step();
-    let commands = &h.output().platform_output.commands;
-    let copied = commands.iter().find_map(|c| match c {
-        egui::OutputCommand::CopyText(text) => Some(text.clone()),
-        _ => None,
-    });
-    let copied = copied.expect("a text on the clipboard");
-    assert!(copied.starts_with("(footprint"));
-    let read = kicad_tools::read_footprint("part.kicad_mod", &copied).expect("reads back");
-    assert_eq!(read.footprints.len(), 1);
-    h.run_steps(2);
-    assert!(h.query_by_label("Copied").is_some());
+    h.state_mut().exporter.folder.clone_from(&folder);
+    let name = part(&h).name().to_owned();
+    // The first file stays when there is another one of the same name.
+    for file in [format!("{name}.kicad_mod"), format!("{name}_2.kicad_mod")] {
+        click(&mut h, Role::Button, "Save for KiCad");
+        assert!(h.query_by_label(&format!("Saved {file}")).is_some());
+        let text = std::fs::read_to_string(folder.join(&file)).expect("a file");
+        let read = kicad_tools::read_footprint(&file, &text).expect("reads back");
+        assert_eq!(read.footprints.len(), 1);
+    }
+    std::fs::remove_dir_all(&folder).expect("removed");
+    click(&mut h, Role::Button, "Save for KiCad");
+    assert!(h.query_by_label_contains("Not saved").is_some());
 }
 
 /// CP-LAB-1.3

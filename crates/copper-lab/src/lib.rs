@@ -13,6 +13,7 @@
     )
 )]
 
+mod export;
 mod legend;
 mod part;
 
@@ -26,6 +27,7 @@ use ecad_egui::{
 use ecad_generate::{Generator, Parameter, Values, labels, run};
 use ecad_model::Diagnostic;
 use eframe::egui;
+use export::Exporter;
 use part::Part;
 use pcb_scene3d::SceneOptions;
 use planar_transformer::TransformerGenerator;
@@ -45,8 +47,8 @@ const NARROW: f32 = 760.0;
 /// How long values have to rest before the part is made again, seconds.
 const PAUSE: f64 = 0.15;
 
-/// How long the button says that it copied, seconds.
-const SAID: f64 = 2.0;
+/// How long the bar says what came of an export, seconds.
+const SAID: f64 = 4.0;
 
 /// A generator with the values chosen for it.
 struct Bench {
@@ -76,8 +78,9 @@ pub struct Lab {
     changed: Option<f64>,
     /// Another generator was opened: fit the views to its part.
     refit: bool,
-    /// When the footprint was copied last.
-    copied: Option<f64>,
+    exporter: Exporter,
+    /// What came of the last export, and when that was.
+    exported: Option<(String, f64)>,
 }
 
 impl Lab {
@@ -97,7 +100,8 @@ impl Lab {
             refused: Vec::new(),
             changed: None,
             refit: true,
-            copied: None,
+            exporter: Exporter::default(),
+            exported: None,
         };
         lab.make();
         lab
@@ -163,7 +167,7 @@ impl Lab {
                 ui.add(choice.size(Size::Sm).equal(false));
             }
             self.reset(ui);
-            self.copy(ui);
+            self.export(ui);
             if !narrow {
                 self.facts(ui);
             }
@@ -192,30 +196,31 @@ impl Lab {
         }
     }
 
-    /// Copies the footprint, to be pasted into KiCad's footprint editor or a board: a page in a frame cannot save a
-    /// file.
-    fn copy(&mut self, ui: &mut egui::Ui) {
-        let kicad = self.views.as_ref().map(|v| &v.part.kicad);
-        let Some(Ok(text)) = kicad else { return };
-        let now = ui.input(|i| i.time);
-        let left = self.copied.map_or(0.0, |at| at + SAID - now);
-        let (label, glyph) = if left > 0.0 {
-            let left = std::time::Duration::from_secs_f64(left);
-            ui.ctx().request_repaint_after(left);
-            ("Copied", Glyph::Check)
-        } else {
-            ("Copy for KiCad", Glyph::DocumentDuplicate)
+    /// The button that brings the footprint to KiCad, and for a moment what it did.
+    fn export(&mut self, ui: &mut egui::Ui) {
+        let Some(part) = self.views.as_ref().map(|v| &v.part) else {
+            return;
         };
+        let Ok(text) = &part.kicad else { return };
+        let [label, about] = export::BUTTON;
         let button = Button::new(label)
-            .start_glyph(glyph)
+            .start_glyph(Glyph::DocumentDuplicate)
             .variant(Variant::Outline)
             .size(Size::Sm);
-        let button = ui
-            .add(button)
-            .on_hover_text("Paste it in the footprint editor or on a board");
-        if button.clicked() {
-            ui.copy_text(text.clone());
-            self.copied = Some(now);
+        let now = ui.input(|i| i.time);
+        if ui.add(button).on_hover_text(about).clicked() {
+            let said = self.exporter.export(ui.ctx(), part.name(), text);
+            self.exported = Some((said, now));
+        }
+        if let Some((said, at)) = &self.exported {
+            let left = at + SAID - now;
+            if left > 0.0 {
+                ui.ctx()
+                    .request_repaint_after(std::time::Duration::from_secs_f64(left));
+                ui.label(said);
+            } else {
+                self.exported = None;
+            }
         }
     }
 

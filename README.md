@@ -43,8 +43,8 @@ scripts/build-web.sh                    # the same as a web page in dist/web
 python3 -m http.server -d dist/web
 ```
 
-Change the values and see the footprint in 2D and 3D with its figures. `Copy for KiCad` puts the footprint on the clipboard,
-to be pasted in the footprint editor.
+Change the values and see the footprint in 2D and 3D with its figures. The page copies the footprint for KiCad's footprint
+editor, and the desktop window saves it as a file.
 
 ## Limits
 
