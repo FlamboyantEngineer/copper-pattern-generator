@@ -362,6 +362,7 @@ dependencies = [
  "ecad-egui",
  "ecad-generate",
  "ecad-model",
+ "ecad-svg",
  "eframe",
  "egui_kittest",
  "kicad-tools",
@@ -371,6 +372,7 @@ dependencies = [
  "position-sensor",
  "rusty-components",
  "rusty-theme",
+ "serde_json",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
@@ -572,6 +574,7 @@ name = "ecad-generate"
 version = "0.1.0"
 dependencies = [
  "ecad-model",
+ "serde",
 ]
 
 [[package]]
@@ -589,6 +592,14 @@ dependencies = [
  "ecad-field",
  "ecad-model",
  "pcb-scene3d",
+]
+
+[[package]]
+name = "ecad-svg"
+version = "0.1.0"
+dependencies = [
+ "ecad-draw",
+ "ecad-model",
 ]
 
 [[package]]

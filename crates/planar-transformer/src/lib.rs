@@ -29,6 +29,7 @@
 )]
 
 mod board;
+mod build;
 mod check;
 mod connection;
 mod core;
@@ -46,6 +47,6 @@ mod windings;
 
 pub use generator::TransformerGenerator;
 pub use transformer::{
-    Core, Ferrite, Layer, Magnetics, Order, Outline, Parts, Pattern, Pillar, Role, Rules, Side,
-    Stack, Transformer, Winding,
+    Core, Ferrite, LAMINATES, Laminate, Layer, Magnetics, Order, Outline, Parts, Pattern, Pillar,
+    Role, Rules, Side, Stack, Transformer, Winding,
 };

@@ -2,7 +2,7 @@
 
 use std::f64::consts::{PI, TAU};
 
-use copper_layout::{Layout, resistance};
+use copper_layout::{Gap, Layout, resistance};
 use ecad_generate::Figure;
 
 use crate::{Sensor, excitation};
@@ -63,7 +63,13 @@ fn loop_inductance(sensor: &Sensor, length: f64) -> f64 {
     MU0 / TAU * length * shape * 1e6
 }
 
-pub(crate) fn figures(sensor: &Sensor, layout: &Layout) -> Vec<Figure> {
+/// How far the straight pieces of the receiver coils are beside their curve at most, in micrometres.
+fn chord_error(sensor: &Sensor) -> f64 {
+    let pieces = f64::from(sensor.periodicity() * sensor.points_per_period);
+    sensor.outer_diameter * 500.0 * (1.0 - (PI / pieces).cos())
+}
+
+pub(crate) fn figures(sensor: &Sensor, layout: &Layout, closest: Option<&Gap>) -> Vec<Figure> {
     let mut out = Vec::new();
     let shift = PI / f64::from(sensor.all_windings());
     // Three phases cancel the third harmonic themselves.
@@ -92,9 +98,37 @@ pub(crate) fn figures(sensor: &Sensor, layout: &Layout) -> Vec<Figure> {
             "",
         )
         .note(format!(
-            "Harmonic {order}, by formula. Less is a smaller error of the angle."
+            "Harmonic {order}, by formula. Less is a smaller error of the angle. Many windings come close to {:.3}, and \
+             windings {:.1}° of a period apart would have none of it. These are {:.1}° apart.",
+            1.0 / f64::from(order),
+            360.0 / f64::from(order * sensor.windings),
+            shift.to_degrees()
         )),
     );
+    out.push(
+        Figure::new(
+            "chord_error",
+            "Deviation of the curves",
+            chord_error(sensor),
+            "µm",
+        )
+        .note("Of the straight pieces the receiver coils are drawn with. More points per period make it smaller."),
+    );
+    if let Some(gap) = closest {
+        let note = format!(
+            "Between {} and {} at ({:.2}, {:.2}) mm. A via counts with the room its hole needs.",
+            gap.between[0], gap.between[1], gap.at.x, gap.at.y
+        );
+        out.push(
+            Figure::new(
+                "smallest_gap",
+                "Smallest gap of the copper",
+                gap.width,
+                "mm",
+            )
+            .note(note),
+        );
+    }
     out.push(Figure::new(
         "via_crowding",
         "Inner circle taken by vias",
@@ -124,6 +158,21 @@ pub(crate) fn figures(sensor: &Sensor, layout: &Layout) -> Vec<Figure> {
             out.push(Figure::new(format!("{id}_inductance_limit"), label, value, "µH").note(note));
         }
     }
+    if !sensor.excitation {
+        return out;
+    }
+    out.push(
+        Figure::new(
+            "tx_turns",
+            "TX turns in series",
+            f64::from(sensor.excitation_total_turns()),
+            "",
+        )
+        .note(format!(
+            "The copper layers are {:.3} mm apart.",
+            sensor.layer_separation()
+        )),
+    );
     let inductance = excitation_inductance(sensor);
     let label = "TX inductance";
     out.push(

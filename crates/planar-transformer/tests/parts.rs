@@ -376,3 +376,83 @@ fn both_formats_take_the_windings() {
         assert!(read.tracks.len() >= made.board.tracks.len());
     }
 }
+
+/// CP-TRA-2.4, CP-TRA-2.5
+#[test]
+fn the_board_has_its_layers_with_their_distances() {
+    let mut of = with_vias();
+    let Stack::Layers(layers) = &mut of.stack else {
+        panic!("no list of layers");
+    };
+    let count = layers.len();
+    let copper: f64 = 0.035 * count as f64;
+    layers[0].dielectric_below = Some(0.2);
+    let sheets = |of: &Transformer| -> Vec<(String, f64)> {
+        let made = of.windings().unwrap();
+        let all = made.board.stackup.iter();
+        all.map(|e| (e.name.clone(), ecad_model::geometry::to_mm(e.thickness)))
+            .collect()
+    };
+    let shared = sheets(&of);
+    assert_eq!(shared.len(), 2 * count - 1);
+    assert!(shared[0].0.starts_with("Top: "), "{}", shared[0].0);
+    let total: f64 = shared.iter().map(|(_, thickness)| thickness).sum();
+    assert!((shared[1].1 - 0.2).abs() < 1e-6 && (total - 1.6).abs() < 1e-3);
+
+    // The last one has nothing below.
+    let Stack::Layers(layers) = &mut of.stack else {
+        panic!("no list of layers");
+    };
+    for layer in layers.iter_mut() {
+        layer.dielectric_below = Some(0.3);
+    }
+    let made = of.windings().unwrap();
+    let own = copper + 0.3 * (count - 1) as f64;
+    assert!((figure(&made, "board_thickness") - own).abs() < 1e-9);
+    assert_eq!(made.board.thickness, ecad_model::geometry::mm(own));
+
+    let Stack::Layers(layers) = &mut of.stack else {
+        panic!("no list of layers");
+    };
+    layers[0].dielectric_below = Some(3.0);
+    layers[1].dielectric_below = None;
+    assert_eq!(codes(&of), ["transformer.board-thickness"]);
+}
+
+/// CP-TRA-6.5
+#[test]
+fn copper_that_touches_can_be_drawn() {
+    let crowded = Transformer {
+        pad_diameter: 1.5,
+        ..Transformer::default()
+    };
+    assert_eq!(codes(&crowded)[0], "transformer.clearance");
+    let drawn = crowded.draft().unwrap();
+    assert_eq!(drawn.pads.len(), 32);
+    let none = Transformer {
+        pitch: [5.0, 5.0],
+        ..Transformer::default()
+    };
+    assert!(none.draft().is_none());
+}
+
+/// CP-TRA-7.1, CP-TRA-7.4
+#[test]
+fn a_winding_is_described_for_people_and_for_the_circuit() {
+    let mut of = Transformer::default();
+    of.windings[1].label = "5 V".to_owned();
+    let made = of.windings().unwrap();
+    let find = |id: &str| made.figures.iter().find(|f| f.id == id).unwrap();
+    assert_eq!(find("s1_turns").label, "S1 (5 V) turns, all pillars");
+    let note = &find("p1_turns").note;
+    assert!(note.starts_with("3 around each pillar."), "{note}");
+    assert!(note.contains("half-layer method"), "{note}");
+    // One turn at 100 kHz: 2 pi f L in ohms, with L in microhenries.
+    let expected = std::f64::consts::TAU * 0.1 * find("p1_inductance").value;
+    assert!((find("p1_reactance").value - expected).abs() < 1e-9);
+    assert!((find("p1_section").value - 0.25 * 0.035).abs() < 1e-12);
+
+    of.magnetics.resistivity *= 2.0;
+    let twice = figure(&of.windings().unwrap(), "p1_resistance");
+    assert!((twice / find("p1_resistance").value - 2.0).abs() < 1e-9);
+}

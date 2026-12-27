@@ -4,10 +4,11 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use ecad_draw::board::{BoardOptions, board_drawing};
+use ecad_draw::stackup::{StackOptions, side_view};
 use ecad_egui::{MemoryModels, Scene3dData};
 use ecad_generate::Generated;
 use ecad_model::Owner;
-use ecad_model::board::{Board, NetId};
+use ecad_model::board::{Board, ModelFormat, ModelSource, NetId};
 use ecad_model::geometry::{Contour, Point};
 use ecad_model::layer::DEFAULT_BOARD_THICKNESS;
 use kicad_tools::write::FootprintOptions;
@@ -23,6 +24,8 @@ pub(crate) struct Part {
     /// The footprint as KiCad has it on its clipboard, or why there is none.
     pub(crate) kicad: Result<String, String>,
     pub(crate) windings: Vec<Winding>,
+    /// The layers of the board from the side, for a generator that decides on them.
+    pub(crate) layers: Option<Arc<ecad_draw::Drawing>>,
 }
 
 /// The ends that copper joins.
@@ -49,6 +52,7 @@ impl Part {
             scene: Arc::new(scene),
             kicad: kicad.map(|file| file.text).map_err(|e| e.to_string()),
             windings: windings(&made),
+            layers: layers(&made.board),
             mounted,
             made,
         }
@@ -57,6 +61,18 @@ impl Part {
     pub(crate) fn name(&self) -> &str {
         let part = self.made.board.components.first();
         part.map_or("", |part| &part.footprint)
+    }
+
+    /// The 3D model of the part as a STEP file, `None` when it has none.
+    pub(crate) fn step(&self) -> Option<String> {
+        let part = self.made.board.components.first()?;
+        let mut models = part.models.iter();
+        models.find_map(|model| match &model.source {
+            ModelSource::Embedded { data, .. } if model.format == ModelFormat::Step => {
+                String::from_utf8(data.to_vec()).ok()
+            }
+            _ => None,
+        })
     }
 
     /// The size of all copper and drawings of the footprint in millimetres.
@@ -81,6 +97,16 @@ impl Part {
         }?;
         self.windings.iter().position(|w| w.nets.contains(&net))
     }
+}
+
+fn layers(board: &Board) -> Option<Arc<ecad_draw::Drawing>> {
+    let options = StackOptions {
+        dark: true,
+        typical: false,
+        ..StackOptions::default()
+    };
+    let drawn = || side_view(&board.stack(), &[], &options);
+    (!board.stackup.is_empty()).then(|| Arc::new(drawn()))
 }
 
 fn windings(made: &Generated) -> Vec<Winding> {

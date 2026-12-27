@@ -79,6 +79,8 @@ pub struct Sensor {
     pub reversal_points: bool,
     /// The straight pieces a period is drawn with.
     pub points_per_period: u32,
+    /// Whether there is an excitation coil. Without one the receiver coils are the part.
+    pub excitation: bool,
     /// The turns of the excitation coil on each of its layers.
     pub excitation_turns: u32,
     /// Winds the excitation coil on both outer layers.
@@ -114,6 +116,7 @@ impl Default for Sensor {
             centerline: Centerline::Cosine,
             reversal_points: true,
             points_per_period: 180,
+            excitation: true,
             excitation_turns: 3,
             excitation_two_layers: false,
             excitation_center_tap: false,
@@ -338,7 +341,7 @@ impl Sensor {
             );
             out.push(error("board_thickness", "sensor.board-thickness", message));
         }
-        if self.excitation_center_tap && self.excitation_turns < 2 {
+        if self.excitation && self.excitation_center_tap && self.excitation_turns < 2 {
             let message = "A centre tap needs at least two excitation turns.";
             out.push(error("excitation_turns", "sensor.center-tap", message));
         }

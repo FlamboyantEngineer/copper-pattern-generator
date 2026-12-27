@@ -1,8 +1,8 @@
 //! All coils of a sensor as one part.
 
-use copper_layout::{Layout, Path, Reach, Via, Wire, smallest_gap};
+use copper_layout::{Gap, Layout, Path, Reach, Via, Wire, smallest_gap};
 use ecad_generate::{Generated, Terminal};
-use ecad_model::{Diagnostic, Severity, geometry::Point};
+use ecad_model::{Diagnostic, Severity, board::Board, geometry::Point};
 
 use crate::connection::{self, Rings, coil_name};
 use crate::receiver::Receiver;
@@ -77,7 +77,9 @@ impl Sensor {
             Some(rings) => rings.draw(self, &receiver, &mut out)?,
             None => connection::join_open(self, &receiver, &mut out),
         }
-        excitation::draw(self, innermost(&out), receiver.span(), &mut out)?;
+        if self.excitation {
+            excitation::draw(self, innermost(&out), receiver.span(), &mut out)?;
+        }
         // Angles run clockwise here, as KiCad shows them, since its y goes down.
         Ok(out.mirrored())
     }
@@ -89,7 +91,8 @@ impl Sensor {
     /// Those of [`layout`](Self::layout), and `sensor.short` when coils touch.
     pub fn coils(&self) -> Result<Generated, Vec<Diagnostic>> {
         let layout = self.layout()?;
-        let close = self.closeness(&layout);
+        let closest = self.closest(&layout);
+        let close = closest.as_ref().and_then(|gap| self.closeness(gap));
         if let Some(short) = close.as_ref().filter(|d| d.severity == Severity::Error) {
             return Err(vec![short.clone()]);
         }
@@ -103,24 +106,30 @@ impl Sensor {
         // The coil that is driven comes first, as in a transformer, with its middle between its ends.
         made.terminals
             .sort_by_key(|t| (t.winding != excitation::NET, t.pad == excitation::LAST));
-        made.figures = figures::figures(self, &layout);
+        made.figures = figures::figures(self, &layout, closest.as_ref());
         made.diagnostics = self.check();
         made.diagnostics.extend(self.notes());
         made.diagnostics.extend(close);
         Ok(made)
     }
 
+    /// The coils as a drawing, also where they touch and make no part. `None` when they cannot be drawn.
+    pub fn draft(&self) -> Option<Board> {
+        let layout = self.layout().ok()?;
+        Some(layout.footprint(&self.name(), &self.description()))
+    }
+
     fn notes(&self) -> Vec<Diagnostic> {
         let mut out = Vec::new();
         let gap = excitation::gap(self);
-        if gap > self.excitation_gap + 1e-9 {
+        if self.excitation && gap > self.excitation_gap + 1e-9 {
             let message = format!(
                 "The excitation coil is {gap:.3} mm from the receiver coils and not {} mm, to keep clear of their vias.",
                 self.excitation_gap
             );
             out.push(Diagnostic::info("sensor.gap-raised", message).about("excitation_gap"));
         }
-        if self.excitation_center_tap && self.excitation_total_turns() % 2 == 1 {
+        if self.excitation && self.excitation_center_tap && self.excitation_total_turns() % 2 == 1 {
             let message = format!(
                 "The centre tap is after {} of {} turns, since an odd number has no middle.",
                 excitation::tap_turn(self),
@@ -135,13 +144,17 @@ impl Sensor {
         out
     }
 
-    /// The closest place of the copper when it is closer than the clearance: an error where coils touch.
-    fn closeness(&self, layout: &Layout) -> Option<Diagnostic> {
+    /// The closest place of the copper, `None` when it is more than two clearances wide.
+    fn closest(&self, layout: &Layout) -> Option<Gap> {
         let reach = Reach {
             gap: self.rules.clearance * 2.0,
             around_vias: self.rules.around_vias(),
         };
-        let gap = smallest_gap(layout, reach)?;
+        smallest_gap(layout, reach)
+    }
+
+    /// What is wrong with the closest place when it is closer than the clearance: an error where coils touch.
+    fn closeness(&self, gap: &Gap) -> Option<Diagnostic> {
         if gap.width >= self.rules.clearance - MEASURED {
             return None;
         }
@@ -150,7 +163,7 @@ impl Sensor {
         let help =
             "Take a larger outer diameter, fewer windings, a modified cosine, or finer rules.";
         // Two vias are each larger by what their holes need.
-        let mut note = if gap.width + 2.0 * reach.around_vias < 0.0 {
+        let mut note = if gap.width + 2.0 * self.rules.around_vias() < 0.0 {
             let message = format!("{a} and {b} touch {place}. {help}");
             Diagnostic::error("sensor.short", message)
         } else {
@@ -181,7 +194,11 @@ impl Sensor {
             self.periodicity(),
             self.phases,
             self.windings,
-            self.excitation_turns
+            if self.excitation {
+                self.excitation_turns
+            } else {
+                0
+            }
         );
         name.replace('.', "p")
     }
@@ -192,6 +209,11 @@ impl Sensor {
         } else {
             format!("{}° arc", self.covered_arc())
         };
+        let excitation = if self.excitation {
+            format!(", {} excitation turns", self.excitation_total_turns())
+        } else {
+            String::new()
+        };
         let roles = if self.phases == 2 {
             " RX1 is sine and RX2 cosine."
         } else {
@@ -199,13 +221,8 @@ impl Sensor {
         };
         format!(
             "Coils of an inductive position sensor, {} to {} mm, {arc}, {}° per electrical period, {} phases with {} \
-             windings, {} excitation turns.{roles} RXn+ goes to a receiver pin and RXn- to the common node.",
-            self.inner_diameter,
-            self.outer_diameter,
-            self.period,
-            self.phases,
-            self.windings,
-            self.excitation_total_turns()
+             windings{excitation}.{roles} RXn+ goes to a receiver pin and RXn- to the common node.",
+            self.inner_diameter, self.outer_diameter, self.period, self.phases, self.windings
         )
     }
 }

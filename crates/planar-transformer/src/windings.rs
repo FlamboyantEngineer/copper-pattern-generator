@@ -1,20 +1,21 @@
 //! The windings as one part, and its checks.
 
 use copper_layout::{Area, End, Layout, Path, Reach, Trace, Vec2, Wire, smallest_gap};
-use ecad_generate::{Generated, Terminal};
+use ecad_generate::{Figure, Generated, Terminal};
 use ecad_model::Diagnostic;
-use ecad_model::geometry::{Contour, Point, Polygon, mm};
-use ecad_model::layer::Layer;
+use ecad_model::board::Board;
+use ecad_model::geometry::{Contour, Point, Polygon};
 
 use crate::board::Edge;
+use crate::build::Build;
 use crate::connection::Connection;
 use crate::core::{Opening, Pillars, chords};
 use crate::ferrite::Body;
 use crate::figures::{Measured, figures};
 use crate::pour::{Fill, Limits, fill};
-use crate::stack::{Sheet, sheets};
+use crate::stack::{Sheet, copper_layer, sheets};
 use crate::strand::{Coil, Strand};
-use crate::transformer::{Pattern, Stack, Transformer};
+use crate::transformer::{Pattern, Stack, Transformer, Winding};
 use crate::units::um;
 use crate::{serpentine, spiral};
 
@@ -48,7 +49,8 @@ impl Transformer {
         }
         let plan = Plan::new(self)?;
         let body = self.ferrite.as_ref();
-        let body = body.map(|of| Body::new(of, self, &plan.pillars));
+        let build = Build::new(self, &plan.sheets)?;
+        let body = body.map(|of| Body::new(of, self, build.thickness, &plan.pillars));
         let body = body.transpose()?;
         let checked = plan.layout(false);
         let mut problems = plan.close_copper(&checked);
@@ -67,7 +69,7 @@ impl Transformer {
         }
         let layout = plan.layout(self.fill);
         let mut made = Generated::new(layout.footprint(&self.name(), &self.description()));
-        made.board.thickness = mm(self.board_thickness);
+        build.add_to(&mut made.board, self, &plan.sheets);
         if let Some(body) = &body {
             body.add_to(&mut made.board);
         }
@@ -78,10 +80,25 @@ impl Transformer {
         });
         made.terminals = ends.collect();
         made.figures = figures(self, &plan.sheets, &measured);
+        made.figures.push(Figure::new(
+            "board_thickness",
+            "Board thickness",
+            build.thickness,
+            "mm",
+        ));
         made.figures.extend(body.iter().flat_map(Body::figures));
         made.diagnostics = plan.notes;
         made.diagnostics.append(&mut notes);
         Ok(made)
+    }
+
+    /// The windings as a drawing, also where copper is too close and makes no part. `None` when they cannot be drawn.
+    pub fn draft(&self) -> Option<Board> {
+        if !self.problems().is_empty() {
+            return None;
+        }
+        let layout = Plan::new(self).ok()?.layout(self.fill);
+        Some(layout.footprint(&self.name(), &self.description()))
     }
 
     fn name(&self) -> String {
@@ -103,7 +120,7 @@ impl Transformer {
     }
 
     fn description(&self) -> String {
-        let names: Vec<_> = self.windings.iter().map(|w| w.name.as_str()).collect();
+        let names: Vec<_> = self.windings.iter().map(Winding::title).collect();
         format!(
             "Windings {} of a planar transformer for pillars of {} by {} mm. Every coil has the pads A, where it starts, \
              and B. Join the coils of a winding in the circuit.",
@@ -205,16 +222,6 @@ impl<'a> Plan<'a> {
         }
     }
 
-    fn copper_layer(&self, index: usize) -> Layer {
-        if index == 0 {
-            Layer::TOP_COPPER
-        } else if index + 1 == self.sheets.len() {
-            Layer::BOTTOM_COPPER
-        } else {
-            Layer::Copper(index as u8)
-        }
-    }
-
     /// The copper in millimetres, as tracks or as filled areas.
     fn layout(&self, filled: bool) -> Layout {
         let mut out = Layout {
@@ -243,7 +250,7 @@ impl<'a> Plan<'a> {
 
     fn draw(&self, out: &mut Layout, name: &str, coil: &Coil, sheet: &Sheet, fills: &[Fill]) {
         let net = out.net(name);
-        let layer = self.copper_layer(coil.layer);
+        let layer = copper_layer(coil.layer, self.sheets.len());
         let width = sheet.width as f64 * 1e-3;
         let rules = &self.of.rules;
         let pad = if coil.vias {
@@ -323,7 +330,7 @@ impl<'a> Plan<'a> {
     fn close_copper(&self, layout: &Layout) -> Vec<Diagnostic> {
         let mut out = Vec::new();
         for (index, sheet) in self.sheets.iter().enumerate() {
-            let layer = self.copper_layer(index);
+            let layer = copper_layer(index, self.sheets.len());
             let here = Layout {
                 wires: layout
                     .wires
@@ -452,6 +459,11 @@ impl<'a> Plan<'a> {
                 problems.push(note.about("windings"));
                 continue;
             };
+            let used = own
+                .iter()
+                .filter_map(|(_, coil)| self.sheets.get(coil.layer));
+            let sections = used.map(|sheet| sheet.width as f64 * sheet.thickness * 1e-6);
+            let section = sections.fold(f64::INFINITY, f64::min);
             let mut length = 0.0;
             let mut squares = Vec::new();
             for (at, coil) in &own {
@@ -516,6 +528,7 @@ impl<'a> Plan<'a> {
             out.push(Measured {
                 quarters,
                 length,
+                section,
                 squares: connection.resistance(&squares),
                 coils: own.len(),
             });

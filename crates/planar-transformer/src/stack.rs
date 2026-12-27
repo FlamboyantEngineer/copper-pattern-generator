@@ -1,6 +1,7 @@
 //! The layers with their windings.
 
 use ecad_model::Diagnostic;
+use ecad_model::layer::Layer;
 
 use crate::transformer::{Order, Pattern, Role, Side, Stack, Transformer};
 use crate::units::um;
@@ -201,4 +202,15 @@ fn alternate(primary: usize, secondary: usize) -> Vec<usize> {
         out.push(role);
     }
     out
+}
+
+/// The layer of the board at a place counted from the top.
+pub(crate) const fn copper_layer(index: usize, count: usize) -> Layer {
+    if index == 0 {
+        Layer::TOP_COPPER
+    } else if index + 1 == count {
+        Layer::BOTTOM_COPPER
+    } else {
+        Layer::Copper(index as u8)
+    }
 }

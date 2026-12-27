@@ -41,6 +41,14 @@ pub(crate) fn controls(ui: &mut egui::Ui, view: egui::Rect, add: impl FnOnce(&mu
     });
 }
 
+/// A choice over the upper left corner of a view.
+pub(crate) fn corner(ui: &mut egui::Ui, view: egui::Rect, add: impl FnOnce(&mut egui::Ui)) {
+    let row = egui::Rect::from_min_max(view.left_top() + egui::vec2(10.0, 10.0), view.max);
+    ui.scope_builder(egui::UiBuilder::new().max_rect(row), |ui| {
+        ui.horizontal(add);
+    });
+}
+
 /// Hides what only the makers of the board need.
 pub(crate) fn first_layers(view: &mut DrawingView) {
     let hidden = |kind: LayerKind| {

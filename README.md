@@ -45,7 +45,15 @@ python3 -m http.server -d dist/web
 ```
 
 Change the values and see the footprint in 2D and 3D with its figures. The page copies the footprint for KiCad's footprint
-editor, and the desktop window saves it as a file.
+editor, and the desktop window saves it as a file. The panel `Designs` keeps values under a name.
+
+The same program makes parts without a window:
+
+```sh
+copperlab position-sensor-coil inner_diameter=20 outer_diameter=40 --out coil.kicad_mod
+copperlab planar-transformer --parameters    # what it takes, with the usual values
+copperlab --help
+```
 
 ## Limits
 
