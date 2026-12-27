@@ -46,6 +46,45 @@ impl Pillar {
     }
 }
 
+/// The two parts of a core, which are put together around the board.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Parts {
+    /// Two equal parts whose pillars meet in the middle, such as two E cores.
+    Halves,
+    /// All pillars on the lower part and a plate on top, such as an E and an I core.
+    Plate,
+}
+
+/// The ferrite of the core, for the 3D model. Lengths are in millimetres.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Ferrite {
+    /// How it is parted.
+    pub parts: Parts,
+    /// The size of the plates along x and y, 0 to end at the outer pillars.
+    pub plate: [f64; 2],
+    /// The radius of their corners.
+    pub plate_radius: f64,
+    /// The thickness of each plate.
+    pub plate_thickness: f64,
+    /// The distance of the plates, with the board in the middle between them.
+    pub pillar_length: f64,
+    /// The air gap in the wound pillars. The outer pillars of [`Core::Single`] have none.
+    pub air_gap: f64,
+}
+
+impl Default for Ferrite {
+    fn default() -> Self {
+        Self {
+            parts: Parts::Halves,
+            plate: [0.0; 2],
+            plate_radius: 0.0,
+            plate_thickness: 2.5,
+            pillar_length: 2.0,
+            air_gap: 0.0,
+        }
+    }
+}
+
 /// A side of a pillar as seen on the board.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Side {
@@ -227,6 +266,10 @@ pub struct Transformer {
     pub pillar: Pillar,
     /// The outer pillars of [`Core::Single`].
     pub outer_pillar: Pillar,
+    /// The ferrite of the core, `None` for a footprint without a model of it.
+    pub ferrite: Option<Ferrite>,
+    /// The thickness of the board in millimetres.
+    pub board_thickness: f64,
     /// The distance from a pillar to the edge of its opening in the board, in millimetres.
     pub pillar_gap: f64,
     /// The least distance from that edge to copper, in millimetres.
@@ -271,6 +314,8 @@ impl Default for Transformer {
                 height: 5.0,
                 radius: 0.0,
             },
+            ferrite: Some(Ferrite::default()),
+            board_thickness: 1.6,
             pillar_gap: 0.2,
             copper_gap: 0.3,
             pattern: Pattern::Spiral,

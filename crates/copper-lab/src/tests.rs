@@ -139,6 +139,20 @@ fn all_copper_of_a_transformer_belongs_to_a_winding() {
     }
 }
 
+/// CP-LAB-3.3
+#[test]
+fn the_core_is_around_the_board_unless_it_is_left_out() {
+    let mut h = window([1400.0, 4000.0], "planar-transformer");
+    let height = |h: &Window| {
+        let (low, high) = part(h).scene.bounds;
+        f64::from(high[2] - low[2])
+    };
+    assert!((height(&h) - 7.0).abs() < 1e-3, "{}", height(&h));
+    click(&mut h, Role::Switch, "3D model of the core");
+    settle(&mut h);
+    assert!(height(&h) < 2.0, "{}", height(&h));
+}
+
 /// CP-LAB-3.2
 #[test]
 fn the_footprint_is_saved_for_kicad() {

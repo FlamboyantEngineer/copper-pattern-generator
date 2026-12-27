@@ -4,10 +4,11 @@ use ecad_generate::{About, Generated, Generator, Parameter, Values};
 use ecad_model::Diagnostic;
 
 use crate::transformer::{
-    Core, Layer, Order, Outline, Pattern, Role, Side, Stack, Transformer, Winding,
+    Core, Ferrite, Layer, Order, Outline, Parts, Pattern, Role, Side, Stack, Transformer, Winding,
 };
 
 const CORE: &str = "Core";
+const FERRITE: &str = "Ferrite";
 const WINDINGS: &str = "Windings";
 const LAYERS: &str = "Layers";
 const RULES: &str = "Board rules";
@@ -32,13 +33,14 @@ impl Generator for TransformerGenerator {
             summary: "The windings of a transformer or coupled inductor in the layers of the board, around the pillars of an \
                       E or U core or of a matrix core. Spirals around each pillar or a serpentine past all of them, on 2 \
                       to 32 layers, with openings for the pillars. Every spiral and every serpentine layer is a coil with \
-                      two pads, and the circuit joins them.",
+                      two pads, and the circuit joins them. The ferrite core is the 3D model.",
         }
     }
 
     fn parameters(&self) -> Vec<Parameter> {
         let default = Transformer::default();
         let mut out = core(&default);
+        out.extend(ferrite());
         out.extend(windings(&default));
         out.extend(layers());
         out.extend(rules(&default));
@@ -122,6 +124,38 @@ fn core(default: &Transformer) -> Vec<Parameter> {
         .help("Of a board edge."),
     ];
     out.into_iter().map(|p| p.group(CORE)).collect()
+}
+
+fn ferrite() -> Vec<Parameter> {
+    let default = Ferrite::default();
+    let [plate_width, plate_height] = default.plate;
+    let out = [
+        length("pillar_length", "Distance of the plates", default.pillar_length)
+            .help("The length of the pillars. The board is in the middle between the plates."),
+        length("plate_thickness", "Plate thickness", default.plate_thickness),
+        length("plate_width", "Plate width", plate_width).help("0 to end at the outer pillars."),
+        length("plate_height", "Plate height", plate_height).help("0 to end at the outer pillars."),
+        length("plate_radius", "Plate corner radius", default.plate_radius),
+        Parameter::choice(
+            "parts",
+            "Parts",
+            "halves",
+            &[
+                ("halves", "Two equal halves (E and E)"),
+                ("plate", "Pillars below, a plate on top (E and I)"),
+            ],
+        ),
+        length("air_gap", "Air gap", default.air_gap).help(
+            "In the wound pillars, for the model only. The figures have it when the inductance factor or the permeability \
+             does.",
+        ),
+    ];
+    let shown = Parameter::flag("ferrite", "3D model of the core", true).help(
+        "Two plates with the pillars between them, and a courtyard that keeps other parts away.",
+    );
+    let out = out.into_iter().map(|p| p.when("ferrite", true));
+    let all = std::iter::once(shown).chain(out);
+    all.map(|p| p.group(FERRITE)).collect()
 }
 
 fn windings(default: &Transformer) -> Vec<Parameter> {
@@ -251,6 +285,11 @@ fn layers() -> Vec<Parameter> {
 fn rules(default: &Transformer) -> Vec<Parameter> {
     let rules = default.rules;
     let out = [
+        length(
+            "board_thickness",
+            "Board thickness",
+            default.board_thickness,
+        ),
         length("track_width", "Track width", rules.track_width),
         length("clearance", "Clearance", rules.clearance),
         length("via_diameter", "Via diameter", rules.via_diameter),
@@ -340,6 +379,7 @@ impl Transformer {
             ("outer_pillar_width", &mut out.outer_pillar.width),
             ("outer_pillar_height", &mut out.outer_pillar.height),
             ("outer_pillar_radius", &mut out.outer_pillar.radius),
+            ("board_thickness", &mut out.board_thickness),
             ("pillar_gap", &mut out.pillar_gap),
             ("copper_gap", &mut out.copper_gap),
             ("outline_radius", &mut out.outline_radius),
@@ -368,6 +408,9 @@ impl Transformer {
                 columns: count(values, "columns", 2),
             },
         };
+        let mut shown = true;
+        values.read_flag("ferrite", &mut shown);
+        out.ferrite = shown.then(|| Ferrite::from_values(values));
         out.outline = match values.text("outline") {
             Some("fit") => Outline::Fit,
             Some("size") => Outline::Size {
@@ -401,6 +444,27 @@ impl Transformer {
                 },
             }
         };
+        out
+    }
+}
+
+impl Ferrite {
+    fn from_values(values: &Values) -> Self {
+        let mut out = Self::default();
+        let [plate_width, plate_height] = &mut out.plate;
+        for (id, into) in [
+            ("plate_width", plate_width),
+            ("plate_height", plate_height),
+            ("plate_radius", &mut out.plate_radius),
+            ("plate_thickness", &mut out.plate_thickness),
+            ("pillar_length", &mut out.pillar_length),
+            ("air_gap", &mut out.air_gap),
+        ] {
+            values.read_number(id, into);
+        }
+        if values.text("parts") == Some("plate") {
+            out.parts = Parts::Plate;
+        }
         out
     }
 }

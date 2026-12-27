@@ -71,6 +71,21 @@ of matrix-transformer-generator. 441 were compared while this was written.
 - **7.3** Resistance is that of the copper as drawn, filled or not, without vias and for direct current. The skin depth tells
   whether the current fills the copper. Leakage, capacitance and losses are not calculated.
 
+## CP-TRA-8 Ferrite
+
+- **8.1** The core is two plates with the pillars between them. The board is in the middle between the plates. They end at the
+  outer pillars, or have a size and round corners.
+- **8.2** It has two parts, each one closed body with exact round pillars: equal halves that meet in the middle, or all
+  pillars below and a plate on top. The air gap is in the wound pillars where the parts meet, so the outer pillars of an
+  E core have none.
+- **8.3** `core_height`, `core_above` and `core_volume` are its size and volume. The electrical figures do not follow from
+  the plates or the gap: they have the inductance factor or the permeability of 7.2.
+- **8.4** A board that does not fit between the plates, a gap as long as the pillars and plates that do not cover the
+  pillars are refused (`transformer.ferrite`).
+- **8.5** A courtyard on both sides keeps other parts 0.25 mm away from the plates, whose edge is on the fabrication layer.
+- **8.6** The footprint holds it as a STEP file, and both file formats keep it. It can be left out, and the copper is the
+  same without.
+
 ## Differences from the reference
 
 - Stacks with vias had coils that touched: the vias of one layer went through the turns of the others. See 3.4 and 3.5.
@@ -78,4 +93,6 @@ of matrix-transformer-generator. 441 were compared while this was written.
   four and none around a pair. See 4.3.
 - Filled spirals were as narrow as tracks, since the check of their edges took neighbouring points for a gap.
 - Stepped spirals on a fine grid were refused for the clearance at the step. See 3.2.
+- The core is one body per part and not one per plate and pillar, and its plates fit the pillars. The reference has plates
+  of a given size, which can leave pillars out, and no air gap.
 - The grid is 0.01 mm and not 0.1 mm, for rounder curves. Pads are as wide as the track.

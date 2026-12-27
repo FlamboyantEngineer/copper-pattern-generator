@@ -3,7 +3,7 @@
 use copper_layout::Vec2;
 use ecad_model::geometry::{Contour, Point, mm};
 
-use crate::core::{Pillars, chords};
+use crate::core::{Opening, Pillars, chords};
 use crate::stack::Sheet;
 use crate::strand::Coil;
 use crate::transformer::{Outline, Transformer};
@@ -79,6 +79,45 @@ impl Edge {
                 })
             }
         }
+    }
+
+    /// A rectangle of half this width and height, with round corners where there is room.
+    pub(crate) const fn new_rect(half: Vec2, radius: f64) -> Self {
+        Self {
+            half,
+            radius: radius.min(half.x).min(half.y),
+        }
+    }
+
+    /// The same with more all around.
+    pub(crate) const fn grown(self, by: f64) -> Self {
+        Self {
+            half: Vec2::new(self.half.x + by, self.half.y + by),
+            radius: self.radius + by,
+        }
+    }
+
+    /// The same as a rectangle that grew by its radius.
+    pub(crate) const fn opening(&self) -> Opening {
+        Opening {
+            center: Vec2::ZERO,
+            half: [
+                (self.half.x - self.radius).round() as i64,
+                (self.half.y - self.radius).round() as i64,
+            ],
+            radius: self.radius.round() as i64,
+        }
+    }
+
+    /// Whether a pillar is inside.
+    pub(crate) fn covers(&self, pillar: &Opening) -> bool {
+        let [x, y] = pillar.half.map(|half| half as f64);
+        let corners = [(-x, -y), (x, -y), (x, y), (-x, y)];
+        let radius = pillar.radius as f64;
+        corners.into_iter().all(|(x, y)| {
+            // Half a micrometre is lost where lengths are rounded.
+            self.inside(pillar.center + Vec2::new(x, y)) >= radius - 0.51
+        })
     }
 
     /// How far a point is from the edge, negative outside.

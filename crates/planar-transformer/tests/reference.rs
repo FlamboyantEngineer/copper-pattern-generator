@@ -130,7 +130,7 @@ fn the_windings_are_those_of_the_reference() {
 
 fn compare_areas(name: &str, made: &Generated, areas: &Json) {
     let mut ours: Vec<Vec<i64>> = Vec::new();
-    for area in &made.board.graphics {
+    for area in made.board.graphics.iter().filter(|g| g.layer.is_copper()) {
         let Shape::Polygon(polygon) = &area.shape else {
             continue;
         };

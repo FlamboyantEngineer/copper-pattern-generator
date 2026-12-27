@@ -1,5 +1,7 @@
 //! The pillars of the core that go through the board.
 
+use std::f64::consts::PI;
+
 use copper_layout::{Path, Vec2, distance};
 use ecad_model::geometry::{Contour, PathSegment, Point, mm};
 
@@ -26,6 +28,20 @@ impl Opening {
             half: [width / 2 - radius, height / 2 - radius],
             radius: radius + um(gap),
         }
+    }
+
+    /// The pillar itself, when there is a gap of this width around it.
+    pub(crate) const fn without(self, gap: i64) -> Self {
+        Self {
+            radius: self.radius - gap,
+            ..self
+        }
+    }
+
+    /// Its area in square micrometres.
+    pub(crate) fn area(&self) -> f64 {
+        let [x, y] = self.reach().map(|reach| reach as f64);
+        4.0 * x * y - (4.0 - PI) * (self.radius as f64).powi(2)
     }
 
     /// How far its edge is from the middle along x and y.

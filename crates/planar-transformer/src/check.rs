@@ -42,7 +42,8 @@ impl Transformer {
             above_zero.push(("outer_pillar_width", self.outer_pillar.width));
             above_zero.push(("outer_pillar_height", self.outer_pillar.height));
         }
-        let least_zero = [
+        above_zero.push(("board_thickness", self.board_thickness));
+        let mut least_zero = vec![
             ("pillar_radius", self.pillar.radius),
             ("outer_pillar_radius", self.outer_pillar.radius),
             ("pillar_gap", self.pillar_gap),
@@ -52,6 +53,14 @@ impl Transformer {
             ("pad_diameter", self.pad_diameter),
             ("inductance_factor", magnetics.inductance_factor),
         ];
+        if let Some(ferrite) = &self.ferrite {
+            above_zero.push(("plate_thickness", ferrite.plate_thickness));
+            above_zero.push(("pillar_length", ferrite.pillar_length));
+            least_zero.push(("plate_width", ferrite.plate[0]));
+            least_zero.push(("plate_height", ferrite.plate[1]));
+            least_zero.push(("plate_radius", ferrite.plate_radius));
+            least_zero.push(("air_gap", ferrite.air_gap));
+        }
         if let Outline::Size { width, height } = self.outline {
             above_zero.push(("outline_width", width));
             above_zero.push(("outline_height", height));
