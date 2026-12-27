@@ -1,0 +1,44 @@
+# copper-pattern-generator
+
+Generates parts that are drawn in the copper of a circuit board, as footprints for KiCad and Altium: coils of inductive
+position sensors and planar transformers. Give the size, the turns and the rules of the board maker, and get the copper
+with a net for each winding, the figures to choose the parts around it by, and an error with a reason where it cannot be
+made.
+
+| Crate | What it makes |
+| --- | --- |
+| [`position-sensor`](specs/POSITION-SENSOR.md) | Receiver and excitation coils of rotary position sensors, as a full turn or an arc, and the metal target |
+| [`copper-layout`](specs/LAYOUT.md) | What the generators share: conductors, gaps between them, the footprint |
+
+Each generator implements [`ecad_generate::Generator`](https://github.com/FlamboyantEngineer/pcb-viewer-rust/blob/dev/specs/GENERATE.md):
+a list of parameters and a function from values to a footprint. A program builds its form from the list and needs no code
+for the single generator.
+
+## Use
+
+Use Rust 1.95 or later. Clone the repository and its three dependencies side by side.
+
+```sh
+for repo in copper-pattern-generator pcb-viewer-rust kicad-tools-rust altium-tools-rust; do
+  git clone https://github.com/FlamboyantEngineer/$repo
+done
+```
+
+```rust
+use ecad_generate::{Values, run};
+use position_sensor::CoilGenerator;
+
+let values = Values::default().with("windings", 2.0).with("period", 60.0);
+let coils = run(&CoilGenerator, &values)?;
+let file = kicad_tools::write::footprint(&coils.board, &Default::default())?;
+```
+
+## Limits
+
+- Inductances are estimates. Simulate or measure a coil before you rely on one.
+- KiCad's design rule check passes on the samples in the tests' references. Altium files are read back by
+  `altium-tools` and were not opened in Altium Designer.
+
+## License
+
+MIT or Apache-2.0, at your choice. [THIRD-PARTY.md](THIRD-PARTY.md) lists what it builds on.

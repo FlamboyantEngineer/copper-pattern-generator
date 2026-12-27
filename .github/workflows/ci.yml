@@ -1,0 +1,82 @@
+name: CI
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      # The siblings use SHA-256 objects, which plain `git clone` handles; check out by hand
+      # rather than with actions/checkout.
+      - name: Check out this repository
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git clone "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" copper-pattern-generator
+          cd copper-pattern-generator
+          git fetch --depth 1 origin "${GITHUB_SHA}" || git fetch origin "${GITHUB_REF}"
+          git checkout --detach "${GITHUB_SHA}"
+      # The ecosystem crates come from sibling checkouts: the branch with the same name when
+      # there is one, then dev. Set SIBLING_REPO_TOKEN (read access) for those that are private.
+      - name: Check out the sibling repositories next to it
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+          TOKEN: ${{ secrets.SIBLING_REPO_TOKEN || github.token }}
+        run: |
+          for repo in pcb-viewer-rust kicad-tools-rust altium-tools-rust; do
+            url="https://x-access-token:${TOKEN}@github.com/FlamboyantEngineer/${repo}.git"
+            git clone --depth 1 --branch "$BRANCH" "$url" "$repo" \
+              || git clone --depth 1 --branch dev "$url" "$repo"
+          done
+
+      # A fixed version, so that a new release cannot fail a change that did not touch it. Raise
+      # it on purpose, together with the sibling repositories.
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.100.1
+          components: clippy, rustfmt
+          targets: wasm32-unknown-unknown
+      - name: Format
+        working-directory: copper-pattern-generator
+        run: cargo fmt --all --check
+      - name: Check the code quality rules
+        working-directory: copper-pattern-generator
+        run: |
+          python3 scripts/check-slop.py
+          python3 scripts/check-packages.py
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deny@0.22.3,cargo-machete@0.10.1
+      - name: Check licenses, advisories and unused dependencies
+        working-directory: copper-pattern-generator
+        run: |
+          cargo deny --config ../pcb-viewer-rust/deny.toml --locked check
+          cargo machete
+      - name: Check tests, documentation and web
+        working-directory: copper-pattern-generator
+        env:
+          RUSTDOCFLAGS: -D warnings
+        run: >-
+          python3 scripts/clean-build.py
+          clippy --locked --workspace --all-targets -- -D warnings :::
+          test --locked --workspace :::
+          doc --locked --workspace --no-deps :::
+          clippy --locked --target wasm32-unknown-unknown -p position-sensor -- -D warnings
+      # The `rust-version` of the workspace.
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.95.0
+      - name: Check with the oldest supported Rust
+        working-directory: copper-pattern-generator
+        env:
+          RUSTUP_TOOLCHAIN: 1.95.0
+        run: python3 scripts/clean-build.py check --locked --workspace

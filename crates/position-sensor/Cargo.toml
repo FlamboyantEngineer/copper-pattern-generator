@@ -1,0 +1,25 @@
+[package]
+name = "position-sensor"
+description = "Coils and targets of inductive position sensors as footprints"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+documentation = "https://github.com/FlamboyantEngineer/copper-pattern-generator/tree/main/specs"
+readme = "../../README.md"
+keywords = ["pcb", "footprint", "coil", "sensor", "inductive"]
+categories = ["science"]
+
+[dependencies]
+copper-layout = { workspace = true }
+ecad-generate = { workspace = true }
+ecad-model = { workspace = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }
+kicad-tools = { workspace = true }
+altium-tools = { workspace = true }
+
+[lints]
+workspace = true

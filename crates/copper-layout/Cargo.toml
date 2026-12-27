@@ -1,0 +1,17 @@
+[package]
+name = "copper-layout"
+description = "Copper drawn by formula: tracks, arcs, vias and areas in millimetres, their clearances and resistance, as a footprint"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+documentation = "https://github.com/FlamboyantEngineer/copper-pattern-generator/tree/main/specs"
+readme = "../../README.md"
+keywords = ["pcb", "footprint", "coil", "clearance"]
+categories = ["science"]
+
+[dependencies]
+ecad-model = { workspace = true }
+[lints]
+workspace = true
