@@ -1,8 +1,8 @@
 # Agent instructions
 
 Read [README.md](README.md) and the [specification](specs/README.md) of what you change. The ecosystem crates are path
-dependencies: clone `pcb-viewer-rust`, `kicad-tools-rust` and `altium-tools-rust` next to this repository, on the branch
-of the same name or `dev`, and do not edit them from here.
+dependencies: clone `pcb-viewer-rust`, `rusty-components`, `kicad-tools-rust` and `altium-tools-rust` next to this
+repository, on the branch of the same name or `dev`, and do not edit them from here.
 
 Before every commit, all of these pass ([CI](.github/workflows/ci.yml) runs them too):
 

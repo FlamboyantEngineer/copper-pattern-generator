@@ -17,10 +17,10 @@ for the single generator.
 
 ## Use
 
-Use Rust 1.95 or later. Clone the repository and its three dependencies side by side.
+Use Rust 1.95 or later. Clone the repository and the ones it builds on side by side.
 
 ```sh
-for repo in copper-pattern-generator pcb-viewer-rust kicad-tools-rust altium-tools-rust; do
+for repo in copper-pattern-generator pcb-viewer-rust rusty-components kicad-tools-rust altium-tools-rust; do
   git clone https://github.com/FlamboyantEngineer/$repo
 done
 ```
