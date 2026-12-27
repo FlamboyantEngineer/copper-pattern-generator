@@ -21,5 +21,6 @@ RUSTDOCFLAGS="-D warnings" cargo doc --locked --workspace --no-deps
   say so in the commit.
 - A generator is a crate with a type for its values, a function that makes the part and an implementation of
   `ecad_generate::Generator`. Nothing panics on a value: refuse it with a diagnostic that names the parameter.
+- Every generator is in the lab (`GENERATORS` in `crates/copper-lab/src/lib.rs`).
 - Copper has nets, and the ends of a conductor are a net tie. Check a new kind of part with KiCad's design rule check.
 - A behaviour change updates its specification and its tests, which name the requirement.
